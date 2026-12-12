@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-12T19:52:00Z"
-stale_after: "2027-06-12T19:52:00Z"
+  at: "2026-12-12T20:06:00Z"
+stale_after: "2027-06-12T20:06:00Z"
 ---
 
 Suppose a checkout service imports a pricing adapter directly. You want to replace pricing without editing every caller. Start with the import graph, confirm the call sites and then choose a contract.
@@ -52,6 +52,8 @@ The scanner resolves the JavaScript extension to the TypeScript source when ther
 The dependency diagram shows up to 80 distinct edges. Solid arrows indicate resolved local imports. Dashed arrows indicate external or unresolved imports. The context diagram groups integrations around the application. Use the edge list for the complete set of reported dependencies.
 
 ## Trace a Go import
+
+Go package resolution requires Architect 0.1.2 or later. Earlier versions show imports from the same module as external dependencies.
 
 Scan from a directory that includes the project's `go.mod`. Architect reads the nearest module declaration for each Go file. For example, suppose `go.mod` declares `module example.org/app` and `cmd/main.go` imports `example.org/app/internal/store`. If the scanner finds a package there, the import produces one edge even when several files implement the package.
 
