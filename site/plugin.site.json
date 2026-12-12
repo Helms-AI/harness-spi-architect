@@ -38,7 +38,7 @@
     {
       "kind": "MCP",
       "name": "architect_analyze",
-      "summary": "Find imports, dependency cycles and likely integration points. Review ranked contract suggestions with source locations."
+      "summary": "Trace imports and dependency cycles across files and Go packages. Review ranked contract suggestions with source locations."
     },
     {
       "kind": "MCP",
