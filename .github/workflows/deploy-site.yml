@@ -4,7 +4,7 @@ name: deploy-site
 
 on:
   pull_request:
-    branches: [main]
+    branches: [chore/spi-base-ee60d5ffa752ccfc7e683f1e7e91d4a67ea46558]
   push:
     branches: [main]
   workflow_dispatch:
