@@ -80,7 +80,8 @@ test('SwiftPM resolves scoped imports and declared target edges without counting
   write('.swiftpm/config/Settings.swift', 'import NotOurs');
   const report = analyze(root);
   assert.deepEqual(report, analyze(root));
-  assert.deepEqual(report.warnings, []);
+  // Core has no declared dependency on Plugin, so the import that closes this cycle is reported.
+  assert.deepEqual(report.warnings, ['Modules/Shared/Sub/Item.swift — Import of a SwiftPM target missing from the target dependencies']);
   assert.deepEqual(report.languages, ['Python', 'Swift']);
   assert.equal(report.files.length, 7);
   assert.equal(report.files.find(f => f.path === plugin)?.lines, 5);
@@ -99,7 +100,8 @@ test('SwiftPM resolves scoped imports and declared target edges without counting
     [[3, 'widgets'], [6, 'Gadgets']]);
   assert.equal(checkGovernance(report, [{ from: 'Sources/Plugin/**', to: 'Modules/Shared/**' }]).violations.length, 3);
   assert.equal(checkGovernance(report, [{ from: 'Plugin', to: 'Util' }]).violations.length, 1);
-  assert.equal(checkGovernance(report, [{ from: 'Tests/**', to: 'Other' }]).ok, true);
+  const unmatched = checkGovernance(report, [{ from: 'Tests/**', to: 'Other' }]);
+  assert.deepEqual([unmatched.ok, unmatched.violations.length], [false, 0]);
   assert.ok(isSnapshot(report));
   const graph = dependencyGraph(report);
   const module = graph.get('Sources/Plugin');
@@ -156,6 +158,26 @@ test('scans without implementation files fail over CLI and MCP and still return 
     assert.ok(object(saved?.result) && saved.result.isError === true);
     assert.equal(existsSync(join(root, '.harness-spi')), false);
   }
+});
+
+test('importing a sibling target without declaring it keeps the edge, names the file and fails governance', t => {
+  const { root, write } = project(t);
+  const rules = [{ from: 'Sources/**', to: 'Unrelated' }];
+  write('Sources/Core/Core.swift', 'import Core\npublic let one = 1');
+  write(plugin, 'import Core\n@testable import struct Core.One\n');
+  write(manifest, packageText('.target(name: "Core"), .target(name: "Plugin")'));
+  const undeclared = analyze(root);
+  assert.deepEqual(undeclared.edges.filter(edge => edge.from === plugin).map(edge => [edge.kind, edge.to]),
+    [['local', 'Sources/Core'], ['local', 'Sources/Core']]);
+  const expected = plugin + ' — Import of a SwiftPM target missing from the target dependencies';
+  assert.deepEqual(undeclared.warnings, [expected]);
+  const gate = checkGovernance(undeclared, rules);
+  assert.equal(gate.ok, false);
+  assert.deepEqual(gate.warnings, [expected]);
+  write(manifest, packageText('.target(name: "Core"), .target(name: "Plugin", dependencies: ["Core"])'));
+  const declared = analyze(root);
+  assert.deepEqual(declared.warnings, []);
+  assert.equal(checkGovernance(declared, rules).ok, true);
 });
 
 test('empty, unsupported, manifest-only and unresolvable SwiftPM scans cannot clear a gate', t => {
@@ -434,10 +456,10 @@ test('governance follows the detected language for extension variants and explai
   write('Feature.generated.swift', 'import Hidden');
   assert.match(checkGovernance(analyze(root), []).warnings?.join() ?? '', /Swift/u);
   rmSync(join(root, 'Feature.generated.swift'));
-  write(manifest, packageText('.target(name: "Plugin"), .target(name: "My-Core")'));
+  write(manifest, packageText('.target(name: "Plugin", dependencies: ["My-Core"]), .target(name: "My-Core")'));
   write('Sources/Plugin/Entry.SWIFT', 'import My_Core');
   write('Sources/My-Core/Value.swift', 'struct Value {}');
   const gate = checkGovernance(analyze(root), [{ from: 'Plugin', to: 'My-Core' }]);
   assert.equal(gate.truncated, false);
-  assert.equal(gate.violations.length, 1);
+  assert.deepEqual(gate.violations.map(edge => edge.from), [manifest, 'Sources/Plugin/Entry.SWIFT']);
 });

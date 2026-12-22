@@ -247,6 +247,10 @@ export class SwiftPackages {
     for (const ref of swiftImports(swiftTokens(file.text, issues), issues)) {
       const local = scope?.modules.get(ref.specifier)?.destination;
       const declared = owner?.imports.get(ref.specifier);
+      // SwiftPM may reject this import or depend on build order. Keep the edge as evidence.
+      if (owner && local && !declared && scope?.modules.get(ref.specifier) !== owner) {
+        issues.add('Import of a SwiftPM target missing from the target dependencies');
+      }
       const resolved = declared === unsupported ? unsupported : local ?? declared ?? external;
       yield reference(file.path, ref.line, ref.specifier, resolved, swiftTarget);
     }
