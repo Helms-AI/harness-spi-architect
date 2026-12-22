@@ -14,7 +14,7 @@ export interface SwiftTarget {
   readonly dependencies: readonly SwiftDependency[];
 }
 export interface SwiftPackage { readonly name: string; readonly line: number; readonly path?: string }
-export interface SwiftProduct { readonly name: string; readonly targets: readonly string[] }
+export interface SwiftProduct { readonly name: string; readonly kind: 'library' | 'executable' | 'plugin'; readonly targets: readonly string[] }
 export interface SwiftManifest {
   readonly name?: string;
   readonly targets: readonly SwiftTarget[];
@@ -177,7 +177,8 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     if (!entry) return undefined;
     const name = identity(literal(entry.fields.get('name')));
     const targets = list(entry.fields.get('targets'), expr => identity(literal(expr)) ?? unsupported('product target'));
-    return name && targets.length ? { name, targets } : unsupported('product');
+    const kind = entry.kind === 'executable' || entry.kind === 'plugin' ? entry.kind : 'library';
+    return name && targets.length ? { name, kind, targets } : unsupported('product');
   }
 
   const top = grouped(tokens);

@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - Documented how [empty scans](getting-started/analysis.md#know-the-coverage) fail in inspection commands over the CLI and MCP.
+- Documented the maintainer check that [compares Swift analysis with a real build](getting-started/maintenance.md#compare-swift-analysis-with-a-real-build), the `swiftProducts` field and known Swift gaps.
 - Documented the warning for [undeclared SwiftPM target imports](getting-started/analysis.md#trace-a-swift-package).
 
 ## 2026-12-17

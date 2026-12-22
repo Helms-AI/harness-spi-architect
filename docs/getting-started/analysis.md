@@ -98,6 +98,8 @@ The manifest declaration also contributes an edge with its own file and line. Ma
 | Package dependencies | Keeps the declared name, registry ID or repository basename. Local package paths must lead to an inventoried manifest inside the scan root. Remote declarations stay external. |
 | Product dependencies | An explicit `.product` edge retains the package identity in `swiftPackage`, which governance can also match. A local product needs one unambiguous target. External modules and products are references by name, with no check that they are installed. |
 
+The `Package.swift` entry in `files` lists declared products in `swiftProducts`. Linker settings, resources and dependency conditions are not reported. A target with only C-family sources is unresolved, so the scan is incomplete and governance fails. A misspelled import looks like an external module. [Compare the scan with a real build](maintenance.md#compare-swift-analysis-with-a-real-build) to catch it.
+
 Review `warnings`, `unresolved` and `truncated` before relying on the diagram. Computed declarations, manifest mutations, version-specific manifests, source lists or exclusions, aliases, binary and system targets, and missing or ambiguous local targets can prevent a complete scan. Warnings preserve the evidence that was available. Check generated code, build settings, custom operators and compiler-specific syntax separately. Architect does not emulate the compiler or establish which configuration is active.
 
 ## Trace a Go import

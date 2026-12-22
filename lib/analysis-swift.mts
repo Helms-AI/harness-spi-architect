@@ -3,11 +3,16 @@ import type { DependencyEdge, Reference } from './analysis-languages.mts';
 import { goPackagePath } from './analysis-go.mts';
 import type { Inventory, Source } from './analysis-scan.mts';
 import { excludedPath } from './reviewed-source.mts';
-import { parseSwiftManifest, type SwiftDependency, type SwiftManifest, type SwiftTarget } from './swift-manifest.mts';
+import { parseSwiftManifest, type SwiftDependency, type SwiftManifest, type SwiftProduct, type SwiftTarget } from './swift-manifest.mts';
 import { swiftImports, swiftTokens } from './swift-syntax.mts';
 
 export interface SwiftTargetInfo { readonly name: string; readonly path: string }
-export interface SwiftFileInfo { readonly swiftTarget?: SwiftTargetInfo; readonly swiftPackage?: string }
+export interface SwiftFileInfo {
+  readonly swiftTarget?: SwiftTargetInfo;
+  readonly swiftPackage?: string;
+  /** Products declared by this manifest. */
+  readonly swiftProducts?: readonly SwiftProduct[];
+}
 type Destination =
   | { readonly kind: 'local'; readonly path: string }
   | { readonly kind: 'external' }
@@ -233,10 +238,12 @@ export class SwiftPackages {
   }
 
   info(file: Source): SwiftFileInfo {
-    const swiftPackage = this.#scopes.get(file.path)?.manifest.name;
+    const manifest = this.#scopes.get(file.path)?.manifest;
+    const swiftPackage = manifest?.name;
+    const swiftProducts = manifest?.products.length ? manifest.products : undefined;
     const owner = this.#owners.get(file.path);
     const swiftTarget = owner?.destination.kind === 'local' ? owner.info : undefined;
-    return { ...(swiftPackage ? { swiftPackage } : {}), ...(swiftTarget ? { swiftTarget } : {}) };
+    return { ...(swiftPackage ? { swiftPackage } : {}), ...(swiftProducts ? { swiftProducts } : {}), ...(swiftTarget ? { swiftTarget } : {}) };
   }
 
   *references(file: Source): Generator<Reference> {

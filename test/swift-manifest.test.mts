@@ -46,7 +46,7 @@ let package = Package(
     warnings: [],
     manifest: {
       name: 'Utility',
-      products: [{ name: 'Library', targets: ['Core', 'Driver'] }, { name: 'Example', targets: ['CLI'] }],
+      products: [{ name: 'Library', kind: 'library', targets: ['Core', 'Driver'] }, { name: 'Example', kind: 'executable', targets: ['CLI'] }],
       packages: [
         { name: 'remote-lib', line: 12 }, { name: 'Other', line: 13 }, { name: 'Local', path: 'Packages/Local/', line: 14 },
         { name: 'Neighbor', path: '../Sibling', line: 15 }, { name: 'org.database', line: 16 },
