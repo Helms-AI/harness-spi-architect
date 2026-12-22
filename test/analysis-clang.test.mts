@@ -53,7 +53,8 @@ test('C targets join the SwiftPM graph with includes from every branch and pass 
   ].sort());
   assert.equal(passes(report), true);
   for (const [from, to, file] of [['CLib', 'WorkshopHost', 'Sources/CLib/lib.c'], ['Sources/CLib/include/**', 'C-Base', 'Sources/CLib/include/CLib.h'],
-    ['**/*.c', 'stdio.h', 'Sources/CLib/lib.c'], ['CLib', 'Foundation/**', 'Sources/CLib/bridge.m']] as const) {
+    ['**/*.c', 'stdio.h', 'Sources/CLib/lib.c'], ['CLib', 'Foundation/**', 'Sources/CLib/bridge.m'],
+    ['CLib', 'C_Base', 'Sources/CLib/include/CLib.h']] as const) {
     assert.deepEqual(checkGovernance(report, [{ from, to }]).violations.map(edge => edge.from).filter(path => path !== 'Package.swift'), [file], to);
   }
   assert.ok(isSnapshot(report));
@@ -130,8 +131,18 @@ test('C import scanning ignores comments and strings, keeps line numbers and sta
   assert.deepEqual([...clangImports(text, warnings)].map(item => [item.line, item.form, item.path]), [
     [8, 'quote', 'yes.h'], [10, 'angle', 'a//b.h'], [11, 'angle', 'next.h'], [12, 'module', 'Yes'], [14, 'angle', 'last.h']]);
   assert.deepEqual([...warnings], []);
+  const spaced = '# /* a */ include <WorkshopHost/H.h>\nCOLOR"(a) b";\n#include <kept.h>\nauto s = u8R"(\n#include <no.h>\n)";\n'
+    + '#pragma clang module import Pragma.Sub\n@ import Spaced;\n@import/* a */Commented;\n@import // why\n  Wrapped;\n';
+  assert.deepEqual([...clangImports(spaced, warnings)].map(item => [item.line, item.path]), [
+    [1, 'WorkshopHost/H.h'], [3, 'kept.h'], [7, 'Pragma'], [8, 'Spaced'], [9, 'Commented'], [10, 'Wrapped']]);
+  assert.deepEqual([...warnings], []);
+  for (const hidden of ['#pragma clang module load X', '_Pragma("clang module import X")', '@import "X";', '#include /* open']) {
+    const found = new Set<string>();
+    assert.deepEqual([...clangImports(hidden, found)], []);
+    assert.ok(found.size, hidden);
+  }
   const start = performance.now();
-  for (const unit of ['/*', '"', '#include ', 'R"(', '# ', '@import ', '\\\n', "'"]) [...clangImports(unit.repeat(380_000 / unit.length), warnings)];
+  for (const unit of ['# /* */ */', '#/**/', '@/**/', '#pragma clang ', '/*', '"', '#include ', 'R"(', '# ', '@import ', '\\\n', "'"]) [...clangImports(unit.repeat(380_000 / unit.length), warnings)];
   assert.ok(performance.now() - start < 4_000);
 });
 

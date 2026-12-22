@@ -16,6 +16,9 @@ export interface SwiftBuildEvidence {
   readonly clean: boolean;
   readonly isolated: boolean;
   readonly toolchain: string;
+  /** SwiftPM's lowercase platform name, such as macos. */
+  readonly platform: string;
+  readonly configuration: string;
   readonly products: readonly SwiftProduct[];
   /** Names of test targets. */
   readonly tests: readonly string[];
@@ -39,7 +42,7 @@ export interface Reconciliation {
   readonly findings: readonly ReconcileFinding[];
   /** Scanned imports the compiler did not use in this configuration. */
   readonly inactive: readonly Evidence[];
-  /** Targets left out of this build because every dependency on them is conditional. */
+  /** Targets left out of this build because every dependency on them has an inactive or undecided condition. */
   readonly skipped: readonly string[];
 }
 
@@ -50,6 +53,11 @@ function productKey({ name, kind, targets }: SwiftProduct): string {
 
 function when({ platforms = [], configuration = '', traits = [] }: SwiftCondition = {}): string {
   return ' when [' + [[...platforms].sort().join(' '), configuration, [...traits].sort().join(' ')].join('; ') + ']';
+}
+// Trait selection is not in the build records, so a trait condition that could hold stays undecided.
+function active({ platforms, configuration, traits }: SwiftCondition, build: SwiftBuildEvidence): boolean | undefined {
+  if ((platforms && !platforms.includes(build.platform)) || (configuration && configuration !== build.configuration)) return false;
+  return traits ? undefined : true;
 }
 const linked = new Set(['linkedLibrary', 'linkedFramework']);
 
@@ -86,12 +94,12 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
     ? [edge.swiftTarget.name + ' ' + (edge.specifier ?? edge.to) + when(edge.swiftCondition)] : []),
   build.conditions.map(({ target, dependency, condition }) => target + ' ' + dependency + when(condition)));
 
-  // An unconditional manifest dependency is always linked. Imports and conditional dependencies may be.
+  // A manifest dependency is always linked unless its condition is inactive or undecided. Imports may be.
   const possible = new Map<string, Set<string>>();
   const certain = new Map<string, Set<string>>();
   for (const edge of scan.edges) {
     if (edge.kind !== 'local' || !edge.swiftTarget) continue;
-    for (const graph of edge.from === root && !edge.swiftCondition ? [possible, certain] : [possible]) {
+    for (const graph of edge.from === root && active(edge.swiftCondition ?? {}, build) ? [possible, certain] : [possible]) {
       const targets = graph.get(edge.swiftTarget.path);
       if (targets) targets.add(edge.to);
       else graph.set(edge.swiftTarget.path, new Set([edge.to]));
@@ -114,7 +122,7 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
 
   const declared = manifest.swiftProducts ?? [];
   // SwiftPM leaves out a target when only an inactive condition leads to it.
-  const conditional = new Set(scan.edges.flatMap(edge => edge.swiftCondition && edge.kind === 'local' ? [edge.to] : []));
+  const conditional = new Set(scan.edges.flatMap(edge => edge.swiftCondition && !active(edge.swiftCondition, build) && edge.kind === 'local' ? [edge.to] : []));
   const always = reach(certain, [...names].filter(([path, name]) => !conditional.has(path)
     || declared.some(item => item.targets.includes(name))).map(([path]) => path));
   const built = new Set(build.compiled.map(file => owners.get(file)));

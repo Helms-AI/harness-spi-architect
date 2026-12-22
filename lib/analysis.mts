@@ -1,4 +1,5 @@
 import { SwiftPackages, type SwiftFileInfo } from './analysis-swift.mts';
+import { moduleName } from './swift-manifest.mts';
 import { productionFile, rank } from './analysis-rank.mts';
 import { parseDeclarations, type Declarations } from './declarations.mts';
 import { ContractEvidence, type ContractSite } from './contract-evidence.mts';
@@ -278,7 +279,7 @@ export function checkGovernance(analysis: Analysis, rules: readonly DependencyRu
       const from = pathMatches(edge.from, rule.from) || (owner && (pathMatches(owner.name, rule.from)
         || pathMatches(owner.path, rule.from) || (rule.from.endsWith('/**') && pathMatches(owner.path + '/', rule.from))));
       const target = edge.kind === 'local' && (owner || /\.swift$/iu.test(edge.from)) && swiftNames.get(edge.to);
-      if (!from || !(matchesTarget(edge, rule.to) || (target && pathMatches(target, rule.to)))) continue;
+      if (!from || !(matchesTarget(edge, rule.to) || (target && (pathMatches(target, rule.to) || pathMatches(moduleName(target), rule.to))))) continue;
       if (violations.length >= 1_000) return { ...review, ok: false, violations, truncated: true };
       violations.push({ ...edge, reason: rule.reason ?? 'Forbidden direct dependency' });
     }

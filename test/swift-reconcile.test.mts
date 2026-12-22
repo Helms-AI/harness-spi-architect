@@ -28,7 +28,7 @@ function fixture(t: TestContext, extra: Readonly<Record<string, string>> = {}, b
   return root;
 }
 const evidence: SwiftBuildEvidence = {
-  clean: true, isolated: true, toolchain: 'Swift 6',
+  clean: true, isolated: true, toolchain: 'Swift 6', platform: 'macos', configuration: 'debug',
   products: [{ name: 'Panel', kind: 'library', targets: ['Panel'] }, { name: 'tool', kind: 'executable', targets: ['Tool'] }],
   tests: [],
   compiled: ['Sources/Model/Item.swift', 'Sources/Panel/Panel.swift', 'Sources/Tool/main.swift'],
@@ -145,7 +145,7 @@ const native: Readonly<Record<string, string>> = {
   'Sources/App-Lib/a.swift': 'import CLib\n#if os(Linux)\nimport Other\n#endif\npublic func value() -> Int32 { lib() }\n',
 };
 const nativeBuild: SwiftBuildEvidence = {
-  clean: true, isolated: true, toolchain: 'Swift 6',
+  clean: true, isolated: true, toolchain: 'Swift 6', platform: 'macos', configuration: 'debug',
   products: [{ name: 'Kit', kind: 'library', targets: ['App-Lib'] }],
   tests: [],
   compiled: ['Sources/App-Lib/a.swift', 'Sources/C-Base/base.c', 'Sources/CLib/bridge.m', 'Sources/CLib/lib.c'],
@@ -172,10 +172,20 @@ test('C targets, linker settings, resources and conditions reconcile, and each d
   assert.deepEqual([inactive.findings, inactive.skipped], [[], ['Other']]);
   // On Linux the condition holds, so the same scan also matches a build that includes the target.
   const other = 'Sources/Other/a.swift';
-  const linux: SwiftBuildEvidence = { ...nativeBuild, compiled: [...nativeBuild.compiled, other],
+  const linux: SwiftBuildEvidence = { ...nativeBuild, platform: 'linux', compiled: [...nativeBuild.compiled, other],
     imports: [...nativeBuild.imports, { file: other, modules: [] }], linker: [{ product: 'Kit', modules: ['App_Lib', 'CLib', 'C_Base', 'Other'] }] };
   const active = reconcileSwift(scan, linux);
   assert.deepEqual([active.findings, active.skipped], [[], []]);
+  // The same target must be present when its condition holds. Traits cannot be evaluated, so they stay optional.
+  assert.deepEqual(reconcileSwift(scan, { ...nativeBuild, platform: 'linux' }).findings.map(finding => finding.rule), ['compiled', 'imports', 'linker']);
+  for (const [clause, condition, rules] of [
+    ['configuration: .debug', { configuration: 'debug' }, ['compiled', 'imports', 'linker']], ['configuration: .release', { configuration: 'release' }, []],
+    ['platforms: [.macOS], traits: ["Fast"]', { platforms: ['macos'], traits: ['Fast'] }, []],
+  ] as const) {
+    const changed = analyze(fixture(t, { ...native, 'Package.swift': (native['Package.swift'] ?? '').replace('.when(platforms: [.linux])', '.when(' + clause + ')') }, {}));
+    const report = reconcileSwift(changed, { ...nativeBuild, conditions: [{ target: 'App-Lib', dependency: 'Other', condition }] });
+    assert.deepEqual(report.findings.map(finding => finding.rule), rules, clause);
+  }
   // A target may be absent as a whole, never in part.
   const partial = analyze(fixture(t, { ...native, 'Sources/Other/b.swift': '' }, {}));
   assert.deepEqual(reconcileSwift(partial, linux).findings.map(finding => finding.rule), ['compiled', 'imports']);

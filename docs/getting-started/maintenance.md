@@ -6,7 +6,7 @@ status: stable
 tags: [harness-spi-architect, maintenance]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-22T13:11:00Z"
+  at: "2026-12-22T13:16:00Z"
 stale_after: "2027-06-22T13:20:00Z"
 ---
 
@@ -63,13 +63,13 @@ The check exits with status 1 when the scan is incomplete or any row below disag
 | `products` | Declared products against the products SwiftPM resolves. |
 | `compiled` | Scanned Swift and C-family sources in targets against the files passed to the compiler, including tests. |
 | `imports` | Every import the compiler reports for a file must be in the scan. Scanned imports from inactive branches appear in `inactive`. For a C source, every package header and module the compiler reads must belong to a target the scan can reach. |
-| `linker` | Targets reachable from each product against the modules in its linker file list. A target reached only through a condition may be linked or not. |
+| `linker` | Targets reachable from each product against the modules in its linker file list. A dependency whose condition is active must be linked. |
 | `settings` | Linked libraries and frameworks, with their conditions, against the evaluated manifest. Any unsafe flag or custom define fails, because the scan does not cover it. |
 | `resources` | Declared resource rules and paths against the evaluated manifest. |
 | `conditions` | Conditional target dependencies against the evaluated manifest. |
 | `staged` | Expected executables, libraries and one bundle for each target with resources against the build output directory. |
 
-SwiftPM leaves out a target when only an inactive condition leads to it. The report names these targets in `skipped`. A target may be absent as a whole, never in part.
+SwiftPM leaves out a target when only an inactive condition leads to it. The check evaluates platform and configuration conditions for a macOS debug build. It cannot evaluate traits, so a target behind a trait may be present or absent. The report names absent targets in `skipped`. A target may be absent as a whole, never in part.
 
 The check supports one root package without external or local package dependencies. The temporary copy uses SwiftPM's default sandbox and does not block network access. The check covers the SwiftPM build directory only. It does not compare a release archive or resource contents. It reads the build layout of Swift 6.4. A different layout fails instead of passing. The test suite skips the real build on other platforms.
 

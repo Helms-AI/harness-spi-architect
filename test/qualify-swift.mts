@@ -136,7 +136,7 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
     return [{ product: name, modules: [...new Set(linked)].sort() }];
   });
   const staged = readdirSync(output).filter(name => !/\.(?:o|swiftmodule)$/u.test(name) && name !== 'PackageFrameworks').sort();
-  return { clean: true, isolated: true, toolchain, products: built, tests: testNames, compiled: [...compiled, ...includes.keys()].sort(), imports,
+  return { clean: true, isolated: true, toolchain, platform: 'macos', configuration: 'debug', products: built, tests: testNames, compiled: [...compiled, ...includes.keys()].sort(), imports,
     includes: [...includes.values()].sort((a, b) => a.file < b.file ? -1 : 1), linker, staged, ...declared(run('swift', ['package', ...flags, 'dump-package'])) };
 }
 
@@ -147,7 +147,7 @@ function qualify(source: string): { readonly report: Reconciliation; readonly ev
     const root = join(temp, 'package');
     cpSync(source, root, { recursive: true, filter: path => !skipped.has(basename(path)) && !lstatSync(path).isSymbolicLink() });
     const scan = analyze(root);
-    const blank = { clean: false, isolated: false, toolchain: 'not run', products: [], tests: [], compiled: [], imports: [], includes: [], linker: [], staged: [],
+    const blank = { clean: false, isolated: false, toolchain: 'not run', platform: 'macos', configuration: 'debug', products: [], tests: [], compiled: [], imports: [], includes: [], linker: [], staged: [],
       settings: [], resources: [], conditions: [] };
     if (scan.truncated) return { report: reconcileSwift(scan, blank) };
     // Fetching packages would leave the isolated copy. Check before any manifest runs.
