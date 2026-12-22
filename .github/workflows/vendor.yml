@@ -16,5 +16,7 @@ jobs:
     uses: Helms-AI/marketplace/.github/workflows/vendor.yml@main
     with:
       plugin-path: .
+      # The Studio tests load jsdom from the site packages.
+      prebuild: npm --prefix site ci --no-audit --no-fund
     secrets:
       app-private-key: ${{ secrets.HELMS_MARKETPLACE_APP_PRIVATE_KEY }}
