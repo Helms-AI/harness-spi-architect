@@ -7,7 +7,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../lib/analysis.mts';
 import type { SwiftProduct } from '../lib/swift-manifest.mts';
-import { reconcileSwift, type FileImports, type LinkedProduct, type Reconciliation, type SwiftBuildEvidence } from '../lib/swift-reconcile.mts';
+import { reconcileSwift, type BuildSetting, type FileImports, type LinkedProduct, type Reconciliation, type SwiftBuildEvidence } from '../lib/swift-reconcile.mts';
 import { object } from '../lib/workspace.mts';
 
 type Run = (command: string, args: readonly string[]) => string;
@@ -24,6 +24,24 @@ function products(text: string): SwiftProduct[] {
     const kind = (['library', 'executable', 'plugin'] as const).find(key => object(item.type) && key in item.type);
     if (!kind) throw new Error('Unsupported SwiftPM product type');
     return { name: item.name, kind, targets: item.targets };
+  });
+}
+
+// Read the evaluated manifest. The scanner does not report these settings.
+const opaque = new Set(['define', 'linkedLibrary', 'linkedFramework', 'unsafeFlags']);
+function settings(text: string): BuildSetting[] {
+  const manifest: unknown = JSON.parse(text);
+  if (!object(manifest) || !Array.isArray(manifest.targets)) throw new Error('Unexpected SwiftPM manifest');
+  return manifest.targets.flatMap((target: unknown): BuildSetting[] => {
+    if (!object(target) || typeof target.name !== 'string' || !Array.isArray(target.settings)) throw new Error('Unexpected SwiftPM target');
+    const { name } = target;
+    return target.settings.flatMap((item: unknown): BuildSetting[] => {
+      if (!object(item) || !object(item.kind)) throw new Error('Unexpected SwiftPM setting');
+      return Object.entries(item.kind).filter(([kind]) => opaque.has(kind)).map(([kind, detail]) => {
+        const value = object(detail) ? detail._0 : undefined;
+        return { target: name, kind, value: typeof value === 'string' ? value : JSON.stringify(value ?? null) };
+      });
+    });
   });
 }
 
@@ -61,7 +79,7 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
   }
   const sdk = run('xcrun', ['--show-sdk-path']).trim();
   const imports = [...compiled].sort().map((file): FileImports => ({ file, modules: [...new Set(run('xcrun',
-    ['swiftc', '-frontend', '-emit-imported-modules', '-sdk', sdk, '-I', modules, '-D', 'DEBUG', join(root, file), '-o', '-'])
+    ['swiftc', '-frontend', '-emit-imported-modules', '-sdk', sdk, '-I', modules, '-D', 'DEBUG', '-D', 'SWIFT_PACKAGE', join(root, file), '-o', '-'])
     .split('\n').filter(Boolean))].sort() }));
   const built = products(describe);
   const linker = built.flatMap(({ name, targets }): LinkedProduct[] => {
@@ -75,7 +93,8 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
     return [{ product: name, modules: [...new Set(linked)].sort() }];
   });
   const staged = readdirSync(output).filter(name => !/\.(?:o|swiftmodule)$/u.test(name) && name !== 'PackageFrameworks').sort();
-  return { clean: true, isolated: true, toolchain, products: built, compiled: [...compiled].sort(), imports, linker, staged };
+  return { clean: true, isolated: true, toolchain, products: built, compiled: [...compiled].sort(), imports, linker, staged,
+    settings: settings(run('swift', ['package', ...flags, 'dump-package'])) };
 }
 
 function qualify(source: string): { readonly report: Reconciliation; readonly evidence?: SwiftBuildEvidence } {
@@ -85,7 +104,7 @@ function qualify(source: string): { readonly report: Reconciliation; readonly ev
     const root = join(temp, 'package');
     cpSync(source, root, { recursive: true, filter: path => !skipped.has(basename(path)) && !lstatSync(path).isSymbolicLink() });
     const scan = analyze(root);
-    const blank = { clean: false, isolated: false, toolchain: 'not run', products: [], compiled: [], imports: [], linker: [], staged: [] };
+    const blank = { clean: false, isolated: false, toolchain: 'not run', products: [], compiled: [], imports: [], linker: [], staged: [], settings: [] };
     if (scan.truncated) return { report: reconcileSwift(scan, blank) };
     // Fetching packages would leave the isolated copy. Check before any manifest runs.
     if (scan.edges.some(edge => edge.from === 'Package.swift' && edge.kind === 'external' && edge.to !== 'PackageDescription'))

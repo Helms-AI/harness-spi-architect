@@ -5,6 +5,8 @@ import type { SwiftProduct } from './swift-manifest.mts';
 
 export interface FileImports { readonly file: string; readonly modules: readonly string[] }
 export interface LinkedProduct { readonly product: string; readonly modules: readonly string[] }
+/** A build setting that can add imports or link inputs no source scan can see. */
+export interface BuildSetting { readonly target: string; readonly kind: string; readonly value: string }
 export interface SwiftBuildEvidence {
   readonly clean: boolean;
   readonly isolated: boolean;
@@ -17,8 +19,9 @@ export interface SwiftBuildEvidence {
   readonly linker: readonly LinkedProduct[];
   /** Product files and resource bundles in the build output directory. */
   readonly staged: readonly string[];
+  readonly settings: readonly BuildSetting[];
 }
-export type ReconcileRule = 'scan' | 'build' | 'products' | 'compiled' | 'imports' | 'linker' | 'staged';
+export type ReconcileRule = 'scan' | 'build' | 'products' | 'compiled' | 'imports' | 'linker' | 'staged' | 'settings';
 export interface ReconcileFinding { readonly rule: ReconcileRule; readonly detail: string }
 export interface Reconciliation {
   readonly ok: boolean;
@@ -54,6 +57,8 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
     return report();
   }
   if (!build.clean || !build.isolated) add('build', 'The records must come from a clean, isolated build');
+
+  for (const { target, kind, value } of build.settings) add('settings', target + ' sets ' + kind + ' ' + value + ', which the scan does not cover');
 
   const members = scan.files.filter(file => file.swiftTarget);
   const names = new Map(members.flatMap(file => file.swiftTarget ? [[file.swiftTarget.path, file.swiftTarget.name]] : []));

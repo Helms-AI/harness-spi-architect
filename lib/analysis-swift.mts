@@ -237,6 +237,19 @@ export class SwiftPackages {
     }
   }
 
+  // Follow declared target dependencies, including products of local packages.
+  #reaches(from: Module, path: string): boolean {
+    const seen = new Set<Module>([from]);
+    for (const module of seen) {
+      if (module.info?.path === path) return true;
+      for (const target of module.imports.values()) {
+        const next = target.kind === 'local' ? this.#directories.get(target.path) : undefined;
+        if (next) seen.add(next);
+      }
+    }
+    return false;
+  }
+
   info(file: Source): SwiftFileInfo {
     const manifest = this.#scopes.get(file.path)?.manifest;
     const swiftPackage = manifest?.name;
@@ -254,8 +267,9 @@ export class SwiftPackages {
     for (const ref of swiftImports(swiftTokens(file.text, issues), issues)) {
       const local = scope?.modules.get(ref.specifier)?.destination;
       const declared = owner?.imports.get(ref.specifier);
-      // SwiftPM may reject this import or depend on build order. Keep the edge as evidence.
-      if (owner && local && !declared && scope?.modules.get(ref.specifier) !== owner) {
+      // SwiftPM builds imports of transitive dependencies. Without any declared path the build
+      // fails or depends on target order, so keep the edge as evidence and warn.
+      if (owner && local?.kind === 'local' && !declared && !this.#reaches(owner, local.path)) {
         issues.add('Import of a SwiftPM target missing from the target dependencies');
       }
       const resolved = declared === unsupported ? unsupported : local ?? declared ?? external;

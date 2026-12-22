@@ -35,6 +35,7 @@ const evidence: SwiftBuildEvidence = {
     { file: 'Sources/Tool/main.swift', modules: ['Panel'] }],
   linker: [{ product: 'Panel', modules: ['Model', 'Panel'] }, { product: 'tool', modules: ['Model', 'Panel', 'Tool'] }],
   staged: ['libPanel.a', 'tool'],
+  settings: [],
 };
 
 test('the Swift-only and mixed policy fixtures report exact files, targets, edges and the forbidden import', t => {
@@ -70,6 +71,7 @@ test('any disagreement or missing record between the scan and the build fails', 
     ['linker', { linker: evidence.linker.slice(1) }],
     ['linker', { linker: [{ product: 'Panel', modules: ['Panel'] }, ...evidence.linker.slice(1)] }],
     ['linker', { linker: [{ product: 'Panel', modules: ['Model', 'Panel', 'Rogue'] }, ...evidence.linker.slice(1)] }],
+    ['settings', { settings: [{ target: 'Tool', kind: 'linkedLibrary', value: 'sqlite3' }] }],
     ['staged', { staged: ['tool'] }], ['staged', { staged: [...evidence.staged, 'surprise.dylib'] }],
   ];
   for (const [rule, change] of cases) {
@@ -79,12 +81,30 @@ test('any disagreement or missing record between the scan and the build fails', 
   }
 });
 
+test('SwiftPM may add a product for an uncovered executable, and only for that', t => {
+  const manifest = (sources['Package.swift'] ?? '').replace(', .executable(name: "tool", targets: ["Tool"])', '');
+  const scan = analyze(fixture(t, { 'Package.swift': manifest }));
+  const [panel] = evidence.products;
+  const [library] = evidence.linker;
+  assert.ok(panel && library);
+  const build: SwiftBuildEvidence = { ...evidence, staged: ['Tool', 'libPanel.a'],
+    products: [panel, { name: 'Tool', kind: 'executable', targets: ['Tool'] }],
+    linker: [library, { product: 'Tool', modules: ['Model', 'Panel', 'Tool'] }] };
+  assert.deepEqual(reconcileSwift(scan, build).findings, []);
+  const renamed = reconcileSwift(scan, { ...build, products: [panel, { name: 'Other', kind: 'executable', targets: ['Tool'] }] });
+  assert.ok(renamed.findings.some(finding => finding.rule === 'products'));
+});
+
 test('an incomplete or empty scan cannot reconcile, even with a complete build', t => {
   assert.deepEqual(reconcileSwift(analyze(fixture(t, { 'main.ts': "import './absent.js'" })), evidence).findings.map(f => f.rule), ['scan']);
   const empty = mkdtempSync(join(tmpdir(), 'architect-reconcile-'));
   t.after(() => rmSync(empty, { recursive: true, force: true }));
   const report = reconcileSwift(analyze(empty), { ...evidence, products: [], compiled: [], imports: [], linker: [], staged: [] });
   assert.equal(report.ok, false);
+  const { root } = { root: mkdtempSync(join(tmpdir(), 'architect-reconcile-')) };
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, 'main.ts'), 'export {};');
+  assert.match(reconcileSwift(analyze(root), evidence).findings[0]?.detail ?? '', /no root Package.swift/u);
 });
 
 test('qualification refuses incomplete scans and remote packages before it runs a manifest', t => {
@@ -104,7 +124,8 @@ test('a real clean build reconciles in a temporary copy and leaves the package u
   { skip: swift ? false : 'Requires the macOS Swift toolchain', timeout: 180_000 }, t => {
   const root = fixture(t, {
     'Package.swift': (sources['Package.swift'] ?? '').replace('.target(name: "Model"),', '.target(name: "Model"), .testTarget(name: "PanelTests", dependencies: ["Panel"]),'),
-    'Tests/PanelTests/PanelTests.swift': 'import Testing\n@testable import Panel\n@Test func item() { #expect(Bool(true)) }\n',
+    'web/a.ts': "import './b.ts';", 'web/b.ts': 'export {};',
+    'Tests/PanelTests/PanelTests.swift': '#if SWIFT_PACKAGE\nimport Dispatch\n#endif\nimport Testing\n@testable import Panel\n@Test func item() { #expect(Bool(true)) }\n',
   });
   const before = readdirSync(root, { recursive: true }).sort();
   const run = spawnSync(process.execPath, [join(import.meta.dirname, 'qualify-swift.mts'), '--root', root],
@@ -115,5 +136,22 @@ test('a real clean build reconciles in a temporary copy and leaves the package u
   assert.deepEqual(report.evidence.compiled, [...evidence.compiled, 'Tests/PanelTests/PanelTests.swift']);
   assert.deepEqual(report.evidence.linker, evidence.linker);
   assert.deepEqual(report.evidence.staged, evidence.staged);
+  // SwiftPM defines SWIFT_PACKAGE, so only the absent host module is inactive.
+  assert.deepEqual(report.inactive, [{ file: 'Sources/Panel/Panel.swift', line: 3, symbol: 'WorkshopHost' }]);
   assert.deepEqual(readdirSync(root, { recursive: true }).sort(), before);
+});
+
+test('a real build that links a system library or sets a custom flag cannot reconcile',
+  { skip: swift ? false : 'Requires the macOS Swift toolchain', timeout: 180_000 }, t => {
+  const root = fixture(t, { 'Package.swift': (sources['Package.swift'] ?? '').replace('dependencies: ["Panel"])',
+    'dependencies: ["Panel"], swiftSettings: [.define("CUSTOM")], linkerSettings: [.linkedLibrary("sqlite3"), .linkedFramework("Security")])') });
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, 'qualify-swift.mts'), '--root', root], { encoding: 'utf8', timeout: 170_000 });
+  const report: unknown = JSON.parse(run.stdout);
+  assert.equal(run.status, 1);
+  assert.ok(object(report) && Array.isArray(report.findings));
+  assert.deepEqual(report.findings.map((item: unknown) => object(item) ? [item.rule, item.detail] : item), [
+    ['settings', 'Tool sets define CUSTOM, which the scan does not cover'],
+    ['settings', 'Tool sets linkedLibrary sqlite3, which the scan does not cover'],
+    ['settings', 'Tool sets linkedFramework Security, which the scan does not cover'],
+  ]);
 });

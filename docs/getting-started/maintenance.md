@@ -64,9 +64,10 @@ The check exits with status 1 when the scan is incomplete or any row below disag
 | `compiled` | Scanned Swift files in targets against the files passed to the compiler, including tests. |
 | `imports` | Every import the compiler reports for a file must be in the scan. Scanned imports from inactive branches appear in `inactive`. |
 | `linker` | Targets reachable from each product against the modules in its linker file list. |
+| `settings` | Any linked system library or framework, unsafe flag or custom define fails, because the scan does not cover it. |
 | `staged` | Expected executables and libraries against the build output directory. Resource bundles are allowed. |
 
-The check supports one root package without external or local package dependencies. It does not compare linked system libraries, frameworks or resource contents. It reads the build layout of Swift 6.4. A different layout fails instead of passing. The test suite skips the real build on other platforms.
+The check supports one root package without external or local package dependencies. The temporary copy uses SwiftPM's default sandbox and does not block network access. The check covers the SwiftPM build directory only. It does not compare a release archive or resource contents. It reads the build layout of Swift 6.4. A different layout fails instead of passing. The test suite skips the real build on other platforms.
 
 ## Check staged changes with Plugin Forge
 

@@ -178,6 +178,12 @@ test('importing a sibling target without declaring it keeps the edge, names the 
   const declared = analyze(root);
   assert.deepEqual(declared.warnings, []);
   assert.equal(checkGovernance(declared, rules).ok, true);
+  // SwiftPM builds an import of a transitive dependency, so it is not a gap in the scan.
+  write('Sources/Middle/Middle.swift', 'import Core');
+  write(manifest, packageText('.target(name: "Core"), .target(name: "Middle", dependencies: ["Core"]), .target(name: "Plugin", dependencies: ["Middle"])'));
+  assert.deepEqual(analyze(root).warnings, []);
+  write(manifest, packageText('.target(name: "Core"), .target(name: "Middle", dependencies: ["Core"]), .target(name: "Plugin")'));
+  assert.deepEqual(analyze(root).warnings, [expected]);
 });
 
 test('empty, unsupported, manifest-only and unresolvable SwiftPM scans cannot clear a gate', t => {
