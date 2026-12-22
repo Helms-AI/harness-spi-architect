@@ -32,6 +32,7 @@ const evidence = (value: unknown): boolean => entries(value, location);
 const swiftManifest = /(^|\/)Package\.swift$/u;
 const swiftName = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && !/[\x00-\x1f/\\]/u.test(value);
+const targetLanguages = new Set(['Swift', 'C', 'C++', 'Objective-C', 'Objective-C++']);
 const swiftTarget = (value: unknown): value is NonNullable<FileInfo['swiftTarget']> =>
   fields(value) && swiftName(value.name) && typeof value.path === 'string'
     && (value.path === '.' || (!/^[A-Za-z]:/u.test(value.path)
@@ -50,7 +51,7 @@ export function isSnapshot(data: unknown): data is Snapshot {
     && fields(data.diagrams) && typeof data.diagrams.dependencies === 'string' && typeof data.diagrams.context === 'string'
     && entries(data.files, f => typeof f.path === 'string' && typeof f.language === 'string' && Number.isSafeInteger(f.lines)
       && (f.swiftPackage === undefined || (f.language === 'Swift' && swiftName(f.swiftPackage) && swiftManifest.test(f.path)))
-      && (f.swiftTarget === undefined || (f.language === 'Swift' && swiftTarget(f.swiftTarget)
+      && (f.swiftTarget === undefined || (targetLanguages.has(f.language) && swiftTarget(f.swiftTarget)
         && (f.swiftTarget.path === '.' || f.path.startsWith(f.swiftTarget.path + '/')))))
     && entries(data.edges, e => typeof e.from === 'string' && typeof e.to === 'string' && Number.isSafeInteger(e.line)
       && (e.swiftTarget === undefined || swiftTarget(e.swiftTarget))

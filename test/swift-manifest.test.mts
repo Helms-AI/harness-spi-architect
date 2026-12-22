@@ -46,16 +46,16 @@ let package = Package(
     warnings: [],
     manifest: {
       name: 'Utility',
-      products: [{ name: 'Library', targets: ['Core', 'Driver'] }, { name: 'Example', targets: ['CLI'] }],
+      products: [{ name: 'Library', kind: 'library', targets: ['Core', 'Driver'] }, { name: 'Example', kind: 'executable', targets: ['CLI'] }],
       packages: [
         { name: 'remote-lib', line: 12 }, { name: 'Other', line: 13 }, { name: 'Local', path: 'Packages/Local/', line: 14 },
         { name: 'Neighbor', path: '../Sibling', line: 15 }, { name: 'org.database', line: 16 },
       ],
       targets: [
         { name: 'Core', kind: 'target', line: 19, dependencies: [] },
-        { name: 'Driver', kind: 'target', line: 20, path: 'Custom/Driver', dependencies: [
+        { name: 'Driver', kind: 'target', line: 20, path: 'Custom/Driver', resources: [{ rule: 'copy', path: 'fixtures', line: 24 }], dependencies: [
           { name: 'Core', line: 21, kind: 'byName' }, { name: 'Provider', line: 21, kind: 'product', package: 'remote-lib' },
-          { name: 'Extension', line: 22, kind: 'target' }, { name: 'Helpers', line: 23, kind: 'byName' },
+          { name: 'Extension', line: 22, kind: 'target', condition: { platforms: ['macos'] } }, { name: 'Helpers', line: 23, kind: 'byName' },
         ] },
         { name: 'CLI', kind: 'executableTarget', line: 25, dependencies: [{ name: 'Driver', line: 25, kind: 'byName' }] },
         { name: 'DriverTests', kind: 'testTarget', line: 26, dependencies: [{ name: 'Tests', line: 26, kind: 'product' }] },
@@ -156,5 +156,45 @@ test('SwiftPM rejects misleading dependency labels and credentials in local path
     const parsed = read('let package = Package(name: "App", ' + field + ')');
     assert.ok(parsed.warnings.length, field);
     assert.doesNotMatch(JSON.stringify(parsed), /user|credential|example/u);
+  }
+});
+
+test('SwiftPM keeps literal linker settings, resources and conditions and hides unsafe flag values', () => {
+  const parsed = read(`let package = Package(name: "App", targets: [.target(name: "Core", dependencies: [
+      .target(name: "Extra", condition: .when(platforms: [.macOS, .custom("FreeBSD")], configuration: .debug)),
+      .product(name: "Kit", package: "kit", condition: .when(traits: ["Fast"])), .byName(name: "Plain", condition: nil)],
+    resources: [.process("Assets", localization: .default), Resource.copy("Raw/a#1.txt"), .embedInCode("key.txt")],
+    cSettings: [.headerSearchPath("private"), .define("X", to: "1")], cxxSettings: [.headerSearchPath("cxx", .when(platforms: [.linux]))],
+    linkerSettings: [.linkedLibrary("sqlite3", .when(configuration: .release)), .linkedFramework("Security"), .unsafeFlags(["-L/private/place"])],
+    publicHeadersPath: "public")])`);
+  assert.deepEqual(parsed.warnings, []);
+  assert.deepEqual(parsed.manifest.targets, [{
+    name: 'Core', line: 1, kind: 'target', publicHeaders: 'public', headerPaths: ['private', 'cxx'],
+    dependencies: [
+      { name: 'Extra', line: 2, kind: 'target', condition: { platforms: ['macos', 'FreeBSD'], configuration: 'debug' } },
+      { name: 'Kit', line: 3, kind: 'product', package: 'kit', condition: { traits: ['Fast'] } },
+      { name: 'Plain', line: 3, kind: 'byName' },
+    ],
+    resources: [{ rule: 'process', path: 'Assets', line: 4 }, { rule: 'copy', path: 'Raw/a#1.txt', line: 4 }, { rule: 'embedInCode', path: 'key.txt', line: 4 }],
+    linkerSettings: [{ kind: 'linkedLibrary', name: 'sqlite3', line: 6, condition: { configuration: 'release' } },
+      { kind: 'linkedFramework', name: 'Security', line: 6 }, { kind: 'unsafeFlags', line: 6 }],
+  }]);
+  assert.doesNotMatch(JSON.stringify(parsed), /private\/place/u);
+});
+
+test('SwiftPM warns on computed or unknown linker settings, resources, conditions and header paths', () => {
+  for (const field of [
+    'linkerSettings: shared', 'linkerSettings: [.linkedLibrary(name)]', 'linkerSettings: [.linkedLibrary("a/b")]', 'linkerSettings: [.future("x")]',
+    'linkerSettings: [.linkedLibrary("z", when)]', 'linkerSettings: [.linkedLibrary("z", .when(platforms: all))]',
+    'linkerSettings: [.linkedLibrary()]', 'linkerSettings: [.linkedLibrary("z", .when(platforms: [pick()]))]',
+    'resources: [.future("x")]', 'resources: [.process(dir)]', 'resources: [.copy("https://user:pw@example.invalid/x")]', 'resources: [.copy("../outside")]', 'resources: [.copy("/etc")]',
+    'dependencies: [.target(name: "Y", condition: active)]', 'dependencies: [.target(name: "Y", condition: .when(configuration: mode))]',
+    'dependencies: [.target(name: "Y", condition: .when(traits: [trait]))]', 'dependencies: [.target(name: "Y", condition: .when(other: 1))]',
+    'dependencies: [.target(name: "Y", condition: .when())]', 'dependencies: [.target(name: "Y", condition: .when(platforms: [.custom(id)]))]',
+    'publicHeadersPath: dir', 'cSettings: [.headerSearchPath(dir)]', 'cSettings: [.unsafeFlags(["-Iother"])]',
+  ]) {
+    const parsed = read('let package = Package(name: "App", targets: [.target(name: "X", ' + field + ')])');
+    assert.match(parsed.warnings.join(), /SwiftPM/u, field);
+    assert.doesNotMatch(JSON.stringify(parsed), /pw@|outside|etc/u);
   }
 });

@@ -6,7 +6,7 @@ status: stable
 tags: [harness-spi-architect, reference]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-17T16:33:00Z"
+  at: "2026-12-22T15:24:00Z"
 stale_after: "2027-06-17T16:33:00Z"
 ---
 
@@ -47,7 +47,7 @@ The [migration guide](migration.md) defines a full specification. Choose a lower
 
 ## Use the embedded framework
 
-Architect 0.7.0 includes the [pinned Harness SPI runtime](maintenance.md#upgrade-harness-spi). The offline `catalog` and `architect_catalog` results include these channels.
+Architect 0.8.0 includes the [pinned Harness SPI runtime](maintenance.md#upgrade-harness-spi). The offline `catalog` and `architect_catalog` results include these channels.
 
 | Channel | Operations |
 | --- | --- |

@@ -1,7 +1,7 @@
 {
   "name": "harness-spi-architect",
   "displayName": "Harness SPI Architect",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "headline": "Try a replacement before you switch",
   "summary": "Find where your code calls a provider. Generate a typed interface, check what data crosses the boundary and compare the replacement with the original.",
   "marketplace": "Helms-AI/marketplace",
@@ -46,7 +46,7 @@
     {
       "kind": "MCP",
       "name": "architect_analyze",
-      "summary": "Trace declared contracts to providers, consumers and tests. Inspect Swift imports and SwiftPM targets, package and asset imports, process calls, type-only references, dynamic loads, cycles and coverage gaps."
+      "summary": "Trace declared contracts to providers, consumers and tests. Inspect Swift and C imports in SwiftPM targets, linker settings, resources and conditions, package and asset imports, process calls, type-only references, dynamic loads, cycles and coverage gaps."
     },
     {
       "kind": "MCP",
@@ -188,6 +188,11 @@
   ],
   "releases": [
     {
+      "version": "0.8.0",
+      "date": "2026-12-22",
+      "summary": "Analyze C, C++ and Objective-C files in Swift package targets, and report linker settings, resources and dependency conditions. Scans that find no source now exit 1."
+    },
+    {
       "version": "0.7.1",
       "date": "2026-12-17",
       "summary": "Refresh dependencies with Harness SPI 0.16.1 (d94f3737e332)."
@@ -200,7 +205,7 @@
     {
       "version": "0.6.0",
       "date": "2026-12-17",
-      "summary": "Trace Swift imports and SwiftPM dependencies without running the manifest. Empty scans and incomplete graphs fail governance."
+      "summary": "Trace Swift imports and SwiftPM dependencies without running the manifest. Empty scans fail every inspection command. Incomplete graphs fail governance."
     },
     {
       "version": "0.5.1",
