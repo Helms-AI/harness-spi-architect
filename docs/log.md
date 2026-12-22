@@ -1,5 +1,9 @@
 # Documentation Log
 
+## 2026-12-22
+
+- Documented how [empty scans](getting-started/analysis.md#know-the-coverage) fail in inspection commands over the CLI and MCP.
+
 ## 2026-12-17
 
 - Documented the [live SPI delivery test](getting-started/maintenance.md#test-spi-delivery) for checking GitHub App access without releasing a plugin.

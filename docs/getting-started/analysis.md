@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-17T15:15:00Z"
-stale_after: "2027-06-17T15:15:00Z"
+  at: "2026-12-22T03:00:00Z"
+stale_after: "2027-06-22T03:00:00Z"
 ---
 
 Suppose a checkout service imports a pricing adapter directly. You want to replace pricing without editing every caller. Start with the import graph, confirm the call sites and then choose a contract.
@@ -173,7 +173,7 @@ Rules match direct edges using project-relative paths with forward slashes. A si
 
 The scanner recognizes common literal imports in JavaScript, TypeScript, Python, Go, Swift, Rust, Java, Kotlin and C#. It resolves relative JS and TS imports, Python modules, Go packages in the same module and straightforward Java, Kotlin and Rust paths. C# references are reported by name. Computed imports, aliases, generated code and indirect calls can be missed.
 
-An empty inventory or a scan containing only Swift package manifests sets `truncated` and fails governance. Check the root, file list and ignore patterns. SwiftPM build and workspace state under `.build` and `.swiftpm` stays outside the inventory.
+An empty inventory or a scan containing only Swift package manifests fails. The `analyze`, `map`, `assess`, `design` and `studio` commands still return their report with `ok: false`, an `error` and `truncated: true`. The CLI exits with status 1 and MCP sets `isError`. The `document` command stops before writing a file, and governance fails. Check the root, file list and ignore patterns. SwiftPM build and workspace state under `.build` and `.swiftpm` stays outside the inventory.
 
 The scanner skips symlinks, multiply linked files, common build and dependency directories, `.harness-spi`, binary files and common secret filenames. It reads a restricted set of path patterns from nested `.gitignore`, `.ignore` and `.harness-spiignore` files. Use simple globs and negation. Unsupported or unreadable rules cause the affected subtree to be skipped with a warning. Explicitly exclude sensitive source directories. Filename checks cannot identify every secret.
 

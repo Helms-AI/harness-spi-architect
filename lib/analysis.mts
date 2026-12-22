@@ -34,7 +34,9 @@ export interface CycleReview {
   readonly dynamicImports: readonly Evidence[];
   readonly typeImports: readonly Evidence[];
 }
-export interface Analysis {
+/** Present only when a scan found nothing to analyze. The rest of the report stays available for diagnosis. */
+export interface ScanFailure { readonly ok: false; readonly error: string }
+export interface Analysis extends Partial<ScanFailure> {
   readonly reviewedSources?: readonly string[];
   readonly declarations: Declarations | null;
   readonly contractSites: readonly ContractSite[];
@@ -167,6 +169,8 @@ function render(edges: readonly DependencyEdge[], integrations: readonly Integra
   return { dependencies: [...definitions, ...links].join('\n'), context: context.join('\n') };
 }
 
+const emptyScan: ScanFailure = { ok: false, error: 'No supported source files were analyzed beyond package metadata' };
+
 export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const snapshot = inventory(root, options);
   const reviewed = options.reviewedSources?.length
@@ -175,9 +179,8 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const packages = new GoPackages(snapshot.sources);
   const warnings = new Set(snapshot.warnings);
   const swift = new SwiftPackages(snapshot, warnings);
-  if (!snapshot.sources.some(source => source.path !== source.swiftManifest)) {
-    warnings.add('No supported source files were analyzed beyond package metadata');
-  }
+  const empty = !snapshot.sources.some(source => source.path !== source.swiftManifest);
+  if (empty) warnings.add(emptyScan.error);
   let declarations: Declarations | null = null;
   try { declarations = parseDeclarations(snapshot.capabilitiesText); }
   catch { warnings.add('Invalid capabilities.json. Unable to inspect contract declarations'); }
@@ -234,6 +237,7 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const contractSites = sites.list();
   const integrations = [...signals.values()];
   return {
+    ...(empty ? emptyScan : {}),
     ...reviewed,
     languages: [...languages].sort(), frameworks: [...frameworks].sort(), files, edges, cycles, integrations,
     declarations, contractSites, cycleReviews, processCalls, unresolved, targetOnly,

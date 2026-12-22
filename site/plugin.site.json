@@ -200,7 +200,7 @@
     {
       "version": "0.6.0",
       "date": "2026-12-17",
-      "summary": "Trace Swift imports and SwiftPM dependencies without running the manifest. Empty scans and incomplete graphs fail governance."
+      "summary": "Trace Swift imports and SwiftPM dependencies without running the manifest. Empty scans fail every inspection command. Incomplete graphs fail governance."
     },
     {
       "version": "0.5.1",

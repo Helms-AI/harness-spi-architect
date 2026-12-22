@@ -11,6 +11,7 @@ import {
   type Analysis,
   type Diagrams,
   type GovernanceReport,
+  type ScanFailure,
   type ContractCandidate,
 } from './analysis.mts';
 import {
@@ -38,7 +39,7 @@ interface Design {
   readonly requiresHost: boolean;
   readonly guidance: string;
 }
-interface Assessment {
+interface Assessment extends Partial<ScanFailure> {
   readonly targetOnly: Analysis['targetOnly'];
   readonly reviewedSources?: readonly string[];
   readonly declarations: Analysis['declarations'];
@@ -64,14 +65,14 @@ interface CatalogEntry {
 interface Catalog {
   readonly contracts: readonly CatalogEntry[];
 }
-interface MapReport extends Diagrams {
+interface MapReport extends Diagrams, Partial<ScanFailure> {
   readonly targetOnly: Analysis['targetOnly'];
   readonly reviewedSources?: readonly string[];
   readonly unresolved: Analysis['unresolved'];
   readonly warnings: readonly string[];
   readonly truncated: boolean;
 }
-interface DesignReport {
+interface DesignReport extends Partial<ScanFailure> {
   readonly options: readonly Design[];
   readonly assessment: Assessment;
 }
@@ -104,8 +105,13 @@ function rule(value: unknown): DependencyRule {
     ...(raw.reason !== undefined ? { reason: word(raw.reason, /^.{1,250}$/, 'reason') } : {}),
   };
 }
+// Every view of an empty scan fails, so no caller can read it as a clean result.
+function failure(scan: Analysis): Partial<ScanFailure> {
+  return scan.ok === false && scan.error !== undefined ? { ok: false, error: scan.error } : {};
+}
 function assess(scan: Analysis): Assessment {
   return {
+    ...failure(scan),
     declarations: scan.declarations,
     contractSites: scan.contractSites,
     cycleReviews: scan.cycleReviews,
@@ -147,7 +153,7 @@ function design(scan: Analysis): DesignReport {
       ],
     };
   });
-  return { options, assessment: assess(scan) };
+  return { ...failure(scan), options, assessment: assess(scan) };
 }
 export function execute(command: string, args: Fields, ws: Workspace, reviewedSources: readonly ReviewedSource[] = []): Report {
   if (reviewedSources.length && !supportsReviewedSources(command))
@@ -210,6 +216,7 @@ export function execute(command: string, args: Fields, ws: Workspace, reviewedSo
       return scan;
     case 'map':
       return {
+        ...failure(scan),
         ...scan.diagrams,
         unresolved: scan.unresolved,
         targetOnly: scan.targetOnly,
@@ -222,6 +229,7 @@ export function execute(command: string, args: Fields, ws: Workspace, reviewedSo
     case 'design':
       return design(scan);
     case 'document': {
+      if (scan.error !== undefined) throw new Error(scan.error);
       const file = '.harness-spi/report.html';
       const data = embedAnalysis(
         fs.readFileSync(new URL('../studio/index.html', import.meta.url), 'utf8'),

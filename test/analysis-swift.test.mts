@@ -128,6 +128,36 @@ test('SwiftPM local package products resolve only through declared inventory pat
   ]);
 });
 
+test('scans without implementation files fail over CLI and MCP and still return the report', async t => {
+  const reports = [
+    { command: 'analyze', field: 'files' }, { command: 'map', field: 'dependencies' },
+    { command: 'assess', field: 'fileCount' }, { command: 'design', field: 'assessment' }, { command: 'studio', field: 'files' },
+  ] as const;
+  for (const path of ['', 'config.txt', manifest]) {
+    const { root, write } = project(t);
+    if (path) write(path, packageText(''));
+    await Promise.all(reports.map(async ({ command, field }) => {
+      const reply = await processLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name: 'architect_' + command, arguments: {} } }), { root, access: 'inspect', reviewedSources: [] });
+      assert.ok(object(reply?.result) && object(reply.result.structuredContent));
+      assert.equal(reply.result.isError, true, command + ' ' + path);
+      const { structuredContent: report } = reply.result;
+      assert.equal(report.ok, false);
+      assert.match(String(report.error), /no supported source files/iu);
+      assert.ok(field in report);
+    }));
+    const cli = spawnSync(process.execPath, [join(import.meta.dirname, '../scripts/architect.mts'), 'analyze', '--root', root],
+      { encoding: 'utf8', timeout: 15000 });
+    assert.equal(cli.status, 1, cli.stdout + cli.stderr);
+    const printed: unknown = JSON.parse(cli.stdout);
+    assert.ok(object(printed) && printed.ok === false && isSnapshot(printed));
+    const saved = await processLine(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'architect_document', arguments: {} } }), { root, access: 'write', reviewedSources: [] });
+    assert.ok(object(saved?.result) && saved.result.isError === true);
+    assert.equal(existsSync(join(root, '.harness-spi')), false);
+  }
+});
+
 test('empty, unsupported, manifest-only and unresolvable SwiftPM scans cannot clear a gate', t => {
   const { root, write } = project(t);
   const rules = [{ from: '**', to: 'Unrelated' }];
