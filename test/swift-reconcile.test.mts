@@ -91,6 +91,12 @@ test('SwiftPM may add a product for an uncovered executable, and only for that',
     products: [panel, { name: 'Tool', kind: 'executable', targets: ['Tool'] }],
     linker: [library, { product: 'Tool', modules: ['Model', 'Panel', 'Tool'] }] };
   assert.deepEqual(reconcileSwift(scan, build).findings, []);
+  const none = manifest.replace(/  products: .*\n/u, '');
+  const [, tool] = build.products;
+  const [, linked] = build.linker;
+  assert.ok(tool && linked);
+  assert.deepEqual(reconcileSwift(analyze(fixture(t, { 'Package.swift': none })),
+    { ...build, products: [tool], linker: [linked], staged: ['Tool', 'Probe_Model.bundle'] }).findings, []);
   const renamed = reconcileSwift(scan, { ...build, products: [panel, { name: 'Other', kind: 'executable', targets: ['Tool'] }] });
   assert.ok(renamed.findings.some(finding => finding.rule === 'products'));
 });

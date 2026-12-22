@@ -52,7 +52,7 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
   const report = (): Reconciliation => ({ ok: !findings.length, toolchain: build.toolchain, findings, inactive });
 
   const manifest = scan.files.find(file => file.path === root);
-  if (scan.ok === false || scan.truncated || !manifest) {
+  if (scan.ok === false || scan.truncated || !manifest?.swiftPackage) {
     add('scan', scan.warnings.join('. ') || 'The scan has no root Package.swift');
     return report();
   }
@@ -60,8 +60,13 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
 
   for (const { target, kind, value } of build.settings) add('settings', target + ' sets ' + kind + ' ' + value + ', which the scan does not cover');
 
-  const members = scan.files.filter(file => file.swiftTarget);
-  const names = new Map(members.flatMap(file => file.swiftTarget ? [[file.swiftTarget.path, file.swiftTarget.name]] : []));
+  const members: string[] = [];
+  const names = new Map<string, string>();
+  for (const { path, swiftTarget } of scan.files) {
+    if (!swiftTarget) continue;
+    members.push(path);
+    names.set(swiftTarget.path, swiftTarget.name);
+  }
   const paths = new Map([...names].map(([path, name]) => [name, path]));
 
   const declared = manifest.swiftProducts ?? [];
@@ -69,10 +74,10 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
   const implicit = build.products.filter(({ name, kind, targets }) => kind === 'executable' && targets.length === 1
     && targets[0] === name && paths.has(name) && !declared.some(item => item.targets.includes(name)));
   compare('products', 'Product', [...declared, ...implicit].map(productKey), build.products.map(productKey));
-  compare('compiled', 'Source', members.map(file => file.path), build.compiled);
+  compare('compiled', 'Source', members, build.compiled);
 
   const imports = new Map(build.imports.map(item => [item.file, new Set(item.modules)]));
-  for (const { path } of members) {
+  for (const path of members) {
     const active = imports.get(path);
     if (!active) { add('imports', 'No compiler import record for ' + path); continue; }
     const scanned = scan.edges.filter(edge => edge.from === path);
@@ -96,16 +101,17 @@ export function reconcileSwift(scan: Analysis, build: SwiftBuildEvidence): Recon
     const linked = linker.get(product.name);
     if (!linked) { add('linker', 'No linker record for ' + product.name); continue; }
     const reached = new Set<string>();
-    const work = product.targets.flatMap(name => paths.get(name) ?? []);
+    const work = [...names].filter(([, name]) => product.targets.includes(name)).map(([path]) => path);
     for (let path = work.pop(); path !== undefined; path = work.pop()) {
       if (reached.has(path)) continue;
       reached.add(path);
       work.push(...outgoing.get(path) ?? []);
     }
-    compare('linker', 'Linker input for ' + product.name, [...reached].map(path => moduleName(names.get(path) ?? path)), linked);
+    compare('linker', 'Linker input for ' + product.name, [...names].filter(([path]) => reached.has(path)).map(([, name]) => moduleName(name)), linked);
   }
 
-  const bundles = new Set([...names.values()].map(name => (manifest.swiftPackage ?? '') + '_' + name + '.bundle'));
+  const { swiftPackage } = manifest;
+  const bundles = new Set([...names.values()].map(name => swiftPackage + '_' + name + '.bundle'));
   compare('staged', 'Staged file', products.map(({ name, kind }) => kind === 'library' ? 'lib' + name + '.a' : name),
     build.staged.filter(file => !bundles.has(file)));
   return report();

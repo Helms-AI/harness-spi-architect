@@ -184,6 +184,10 @@ test('importing a sibling target without declaring it keeps the edge, names the 
   assert.deepEqual(analyze(root).warnings, []);
   write(manifest, packageText('.target(name: "Core"), .target(name: "Middle", dependencies: ["Core"]), .target(name: "Plugin")'));
   assert.deepEqual(analyze(root).warnings, [expected]);
+  // A remote product cannot vouch for a local target.
+  write(manifest, 'import PackageDescription\nlet package = Package(name: "Sample", dependencies: [.package(url: "https://example.invalid/a/kit.git", from: "1.0.0")], '
+    + 'targets: [.target(name: "Core"), .target(name: "Middle", dependencies: ["Core"]), .target(name: "Plugin", dependencies: [.product(name: "Kit", package: "kit")])])');
+  assert.deepEqual(analyze(root).warnings, [expected]);
 });
 
 test('empty, unsupported, manifest-only and unresolvable SwiftPM scans cannot clear a gate', t => {
