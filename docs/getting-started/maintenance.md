@@ -6,7 +6,7 @@ status: stable
 tags: [harness-spi-architect, maintenance]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-22T13:16:00Z"
+  at: "2026-12-22T15:24:00Z"
 stale_after: "2027-06-22T13:20:00Z"
 ---
 
@@ -105,7 +105,7 @@ npm --prefix site test
 
 `runtime.lock.json` records the upstream revision, release, file digests and executable flags. The pinning command marks only the nested npm package as non-publishable before hashing. This prevents the marketplace release job from stamping its version onto Harness SPI. Runtime implementation files are copied verbatim. Review the upstream changes and use an immutable 40-character commit from a trusted local checkout.
 
-Architect 0.7.0 pins the runtime and catalog together at Harness SPI 0.16.1 (`d94f3737e3327e0ff953f84e1d7d6852b9695087`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes five files from that revision as a unit.
+Architect 0.8.0 pins the runtime and catalog together at Harness SPI 0.16.1 (`d94f3737e3327e0ff953f84e1d7d6852b9695087`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes five files from that revision as a unit.
 
 - `catalog/src/contracts.mts` defines the contract revisions.
 - `catalog/src/tck.mts` contains the matching conformance suites.

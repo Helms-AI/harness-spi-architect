@@ -1,7 +1,7 @@
 {
   "name": "harness-spi-architect",
   "displayName": "Harness SPI Architect",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "headline": "Try a replacement before you switch",
   "summary": "Find where your code calls a provider. Generate a typed interface, check what data crosses the boundary and compare the replacement with the original.",
   "marketplace": "Helms-AI/marketplace",
@@ -187,6 +187,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.8.0",
+      "date": "2026-12-22",
+      "summary": "Analyze C, C++ and Objective-C files in Swift package targets, and report linker settings, resources and dependency conditions. Scans that find no source now exit 1."
+    },
     {
       "version": "0.7.1",
       "date": "2026-12-17",
