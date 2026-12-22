@@ -7,7 +7,7 @@ import { analyze, checkGovernance, type Analysis } from '../lib/analysis.mts';
 import { clangImports } from '../lib/clang-syntax.mts';
 import { dependencyGraph, isSnapshot } from '../studio/model.ts';
 
-type Files = Readonly<Record<string, string>>;
+type Files = Readonly<Record<string, string | Buffer>>;
 function project(t: TestContext, files: Files): string {
   const root = mkdtempSync(join(tmpdir(), 'architect-clang-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -89,6 +89,7 @@ test('C forms that cannot be fully analyzed keep failing closed', t => {
     [/Skipped.*C source/u, { 'Sources/CLib/token.c': '#include <Hidden/H.h>' }],
     [/Skipped.*C source/u, { '.gitignore': 'lib.c\n' }],
     [/Skipped.*C source/u, { 'Sources/CLib/big.c': ' '.repeat(400 * 1024) }],
+    [/Skipped.*C source/u, { 'Sources/CLib/latin.c': Buffer.from([0x2f, 0x2f, 0xff, 0xfe]) }],
     [/Skipped.*C source/u, { 'Sources/CLib/made.generated.h': '' }],
     [/unsupported.*C build setting/iu, { 'Package.swift': packageText('.target(name: "CLib", cSettings: [.unsafeFlags(["-I../x"])])') }],
     [/a\.c — Import of a SwiftPM target missing/u, { 'Package.swift': packageText('.target(name: "C-Base", publicHeadersPath: "public"), .target(name: "Other")'),

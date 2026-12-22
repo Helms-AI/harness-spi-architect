@@ -187,7 +187,7 @@ test('SwiftPM warns on computed or unknown linker settings, resources, condition
     'linkerSettings: shared', 'linkerSettings: [.linkedLibrary(name)]', 'linkerSettings: [.linkedLibrary("a/b")]', 'linkerSettings: [.future("x")]',
     'linkerSettings: [.linkedLibrary("z", when)]', 'linkerSettings: [.linkedLibrary("z", .when(platforms: all))]',
     'linkerSettings: [.linkedLibrary()]', 'linkerSettings: [.linkedLibrary("z", .when(platforms: [pick()]))]',
-    'resources: [.process(dir)]', 'resources: [.copy("https://user:pw@example.invalid/x")]', 'resources: [.copy("../outside")]', 'resources: [.copy("/etc")]',
+    'resources: [.future("x")]', 'resources: [.process(dir)]', 'resources: [.copy("https://user:pw@example.invalid/x")]', 'resources: [.copy("../outside")]', 'resources: [.copy("/etc")]',
     'dependencies: [.target(name: "Y", condition: active)]', 'dependencies: [.target(name: "Y", condition: .when(configuration: mode))]',
     'dependencies: [.target(name: "Y", condition: .when(traits: [trait]))]', 'dependencies: [.target(name: "Y", condition: .when(other: 1))]',
     'dependencies: [.target(name: "Y", condition: .when())]', 'dependencies: [.target(name: "Y", condition: .when(platforms: [.custom(id)]))]',

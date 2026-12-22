@@ -146,7 +146,9 @@ export class SwiftPackages {
 
   #owner(scope: PackageScope, path: string): Module | undefined {
     let owner: Module | undefined;
-    for (let dir = posix.dirname(path); ; dir = posix.dirname(dir)) {
+    let dir = path;
+    do {
+      dir = posix.dirname(dir);
       const candidate = this.#directories.get(dir);
       if (candidate && scope.modules.get(moduleName(candidate.target.name)) === candidate) {
         if (owner) {
@@ -156,8 +158,8 @@ export class SwiftPackages {
         }
         owner = candidate;
       }
-      if (dir === '.') return owner;
-    }
+    } while (dir !== '.');
+    return owner;
   }
 
   // A C target needs a source file. SwiftPM cannot link a target that has only headers,

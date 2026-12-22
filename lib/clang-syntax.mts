@@ -38,7 +38,7 @@ export function* clangImports(text: string, warnings: Set<string>): Generator<Cl
   let line = 1;
   let cursor = 0;
   for (const match of text.matchAll(matcher)) {
-    const { block, closed, raw, directive, quote, angle, module } = match.groups ?? {};
+    const { block, closed, raw, directive, quote, angle, module }: Partial<Record<string, string>> = { ...match.groups };
     if ((block && !closed) || (raw && !raw.endsWith('"'))) warnings.add('Incomplete C comment or literal');
     if (!directive && !module) continue;
     for (let next = text.indexOf('\n', cursor); next >= 0 && next < match.index; next = text.indexOf('\n', cursor)) {

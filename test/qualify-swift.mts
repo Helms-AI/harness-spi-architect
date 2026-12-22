@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../lib/analysis.mts';
-import type { SwiftProduct } from '../lib/swift-manifest.mts';
-import { reconcileSwift, type BuildSetting, type FileImports, type LinkedProduct, type Reconciliation, type SwiftBuildEvidence } from '../lib/swift-reconcile.mts';
+import { clangType } from '../lib/clang-syntax.mts';
+import { moduleName, type SwiftCondition, type SwiftProduct } from '../lib/swift-manifest.mts';
+import { reconcileSwift, type BuildCondition, type BuildResource, type BuildSetting, type ClangIncludes, type FileImports, type LinkedProduct, type Reconciliation, type SwiftBuildEvidence } from '../lib/swift-reconcile.mts';
 import { object } from '../lib/workspace.mts';
 
 type Run = (command: string, args: readonly string[]) => string;
@@ -27,28 +28,57 @@ function products(text: string): SwiftProduct[] {
   });
 }
 
-// Read the evaluated manifest. The scanner does not report these settings.
-const opaque = new Set(['define', 'linkedLibrary', 'linkedFramework', 'unsafeFlags']);
-function settings(text: string): BuildSetting[] {
-  const manifest: unknown = JSON.parse(text);
-  if (!object(manifest) || !Array.isArray(manifest.targets)) throw new Error('Unexpected SwiftPM manifest');
-  return manifest.targets.flatMap((target: unknown): BuildSetting[] => {
-    if (!object(target) || typeof target.name !== 'string' || !Array.isArray(target.settings)) throw new Error('Unexpected SwiftPM target');
-    const { name } = target;
-    return target.settings.flatMap((item: unknown): BuildSetting[] => {
-      if (!object(item) || !object(item.kind)) throw new Error('Unexpected SwiftPM setting');
-      return Object.entries(item.kind).filter(([kind]) => opaque.has(kind)).map(([kind, detail]) => {
-        const value = object(detail) ? detail._0 : undefined;
-        return { target: name, kind, value: typeof value === 'string' ? value : JSON.stringify(value ?? null) };
-      });
-    });
-  });
+function when(value: unknown): SwiftCondition | undefined {
+  if (!object(value)) return undefined;
+  const { platformNames, config, traits } = value;
+  return {
+    ...(strings(platformNames) && platformNames.length ? { platforms: [...platformNames].sort() } : {}),
+    ...(typeof config === 'string' ? { configuration: config } : {}),
+    ...(strings(traits) && traits.length ? { traits: [...traits].sort() } : {}),
+  };
 }
 
-function hasTests(text: string): boolean {
+// Read the evaluated manifest. These settings can add imports or link inputs.
+interface Declared { readonly settings: BuildSetting[]; readonly resources: BuildResource[]; readonly conditions: BuildCondition[] }
+const opaque = new Set(['define', 'linkedLibrary', 'linkedFramework', 'unsafeFlags']);
+function declared(text: string): Declared {
+  const manifest: unknown = JSON.parse(text);
+  if (!object(manifest) || !Array.isArray(manifest.targets)) throw new Error('Unexpected SwiftPM manifest');
+  const result: Declared = { settings: [], resources: [], conditions: [] };
+  for (const item of manifest.targets) {
+    const target: unknown = item;
+    if (!object(target) || typeof target.name !== 'string' || !Array.isArray(target.settings) || !Array.isArray(target.resources)
+      || !Array.isArray(target.dependencies)) throw new Error('Unexpected SwiftPM target');
+    const { name } = target;
+    for (const setting of target.settings) {
+      if (!object(setting) || !object(setting.kind)) throw new Error('Unexpected SwiftPM setting');
+      const condition = when(setting.condition);
+      for (const [kind, detail] of Object.entries(setting.kind)) {
+        if (!opaque.has(kind)) continue;
+        const value = object(detail) ? detail._0 : undefined;
+        result.settings.push({ target: name, kind, value: typeof value === 'string' ? value : JSON.stringify(value ?? null), ...(condition ? { condition } : {}) });
+      }
+    }
+    for (const resource of target.resources) {
+      const rule = object(resource) && object(resource.rule) ? (['process', 'copy', 'embedInCode'] as const).find(key => object(resource.rule) && key in resource.rule) : undefined;
+      if (!object(resource) || !rule || typeof resource.path !== 'string') throw new Error('Unexpected SwiftPM resource');
+      result.resources.push({ target: name, rule, path: resource.path });
+    }
+    for (const dependency of target.dependencies) {
+      // Each entry is one key, such as byName, with the name first and the condition last.
+      const [values] = object(dependency) ? Object.values(dependency) : [];
+      if (!Array.isArray(values) || typeof values[0] !== 'string') throw new Error('Unexpected SwiftPM dependency');
+      const condition = when(values.at(-1));
+      if (condition) result.conditions.push({ target: name, dependency: values[0], condition });
+    }
+  }
+  return result;
+}
+
+function testTargets(text: string): string[] {
   const description: unknown = JSON.parse(text);
-  return object(description) && Array.isArray(description.targets)
-    && description.targets.some((target: unknown) => object(target) && target.type === 'test');
+  if (!object(description) || !Array.isArray(description.targets)) throw new Error('Unexpected SwiftPM package description');
+  return description.targets.flatMap((target: unknown) => object(target) && target.type === 'test' && typeof target.name === 'string' ? [target.name] : []);
 }
 
 // File lists quote or escape paths that contain spaces. The temporary paths used here never do.
@@ -66,7 +96,8 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
   // Test bundles would mix with the staged products, so tests build in their own directory.
   const tests = scratch + '-tests';
   let modules = output;
-  if (hasTests(describe)) {
+  const testNames = testTargets(describe);
+  if (testNames.length) {
     const testFlags = ['--package-path', root, '--scratch-path', tests];
     run('swift', ['build', ...testFlags, '--build-tests']);
     modules = run('swift', ['build', ...testFlags, '--show-bin-path']).trim();
@@ -75,6 +106,18 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
   for (const build of [scratch, tests]) {
     for (const file of globSync('out/Intermediates.noindex/**/*.SwiftFileList', { cwd: build })) {
       for (const path of listed(join(build, file))) if (!inside(path, build)) compiled.add(relative(root, path).split(sep).join('/'));
+    }
+  }
+  // Clang writes one dependency file for each C-family object. SDK files can come before the source.
+  const includes = new Map<string, ClangIncludes>();
+  for (const build of [scratch, tests]) {
+    for (const file of globSync('out/Intermediates.noindex/*.build/**/*.d', { cwd: build })) {
+      const reads = readFileSync(join(build, file), 'utf8').replace(/\\\n/gu, ' ').split(/\s+/u).filter(Boolean);
+      const source = reads.find(path => inside(path, root) && clangType(path)?.kind === 'source');
+      if (!source) continue;
+      const local = (path: string): string => relative(root, path).split(sep).join('/');
+      includes.set(local(source), { file: local(source), headers: reads.filter(path => path !== source && inside(path, root)).map(local).sort(),
+        modules: [...new Set(reads.flatMap(path => /\/GeneratedModuleMaps\/([^/]+)\.modulemap$/u.exec(path)?.[1] ?? []))].sort() });
     }
   }
   const sdk = run('xcrun', ['--show-sdk-path']).trim();
@@ -88,13 +131,13 @@ function collect(root: string, scratch: string, run: Run): SwiftBuildEvidence {
     if (!file || lists.length !== 1) return [];
     const linked = listed(join(scratch, file)).flatMap(path => {
       if (!inside(path, scratch)) return [path];
-      return dirname(path) === output ? [basename(path, '.o')] : targets.map(target => target.replace(/\W/gu, '_'));
+      return dirname(path) === output ? [moduleName(basename(path, '.o'))] : targets.map(moduleName);
     });
     return [{ product: name, modules: [...new Set(linked)].sort() }];
   });
   const staged = readdirSync(output).filter(name => !/\.(?:o|swiftmodule)$/u.test(name) && name !== 'PackageFrameworks').sort();
-  return { clean: true, isolated: true, toolchain, products: built, compiled: [...compiled].sort(), imports, linker, staged,
-    settings: settings(run('swift', ['package', ...flags, 'dump-package'])) };
+  return { clean: true, isolated: true, toolchain, products: built, tests: testNames, compiled: [...compiled, ...includes.keys()].sort(), imports,
+    includes: [...includes.values()].sort((a, b) => a.file < b.file ? -1 : 1), linker, staged, ...declared(run('swift', ['package', ...flags, 'dump-package'])) };
 }
 
 function qualify(source: string): { readonly report: Reconciliation; readonly evidence?: SwiftBuildEvidence } {
@@ -104,7 +147,8 @@ function qualify(source: string): { readonly report: Reconciliation; readonly ev
     const root = join(temp, 'package');
     cpSync(source, root, { recursive: true, filter: path => !skipped.has(basename(path)) && !lstatSync(path).isSymbolicLink() });
     const scan = analyze(root);
-    const blank = { clean: false, isolated: false, toolchain: 'not run', products: [], compiled: [], imports: [], linker: [], staged: [], settings: [] };
+    const blank = { clean: false, isolated: false, toolchain: 'not run', products: [], tests: [], compiled: [], imports: [], includes: [], linker: [], staged: [],
+      settings: [], resources: [], conditions: [] };
     if (scan.truncated) return { report: reconcileSwift(scan, blank) };
     // Fetching packages would leave the isolated copy. Check before any manifest runs.
     if (scan.edges.some(edge => edge.from === 'Package.swift' && edge.kind === 'external' && edge.to !== 'PackageDescription'))
