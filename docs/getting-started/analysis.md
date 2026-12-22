@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-17T15:15:00Z"
-stale_after: "2027-06-17T15:15:00Z"
+  at: "2026-12-22T15:19:00Z"
+stale_after: "2027-06-22T13:20:00Z"
 ---
 
 Suppose a checkout service imports a pricing adapter directly. You want to replace pricing without editing every caller. Start with the import graph, confirm the call sites and then choose a contract.
@@ -93,10 +93,33 @@ The manifest declaration also contributes an edge with its own file and line. Ma
 | Evidence | How Architect interprets it |
 | --- | --- |
 | Swift imports | Reads module roots from plain, attributed, access-qualified and scoped imports. Includes every conditional branch. A cycle can combine branches that never run together. |
-| SwiftPM targets | Uses the nearest `Package.swift`. Matches literal target, executable, test, macro and plugin declarations to inventoried Swift files under `Sources/<name>`, `Tests/<name>`, `Plugins/<name>` or a literal target path. |
-| Target dependencies | Resolves string, `.byName` and `.target` entries against exact local target names. An unqualified product can also resolve when every package dependency is local and exactly one declares the product. Unmatched names remain unresolved. |
+| SwiftPM targets | Uses the nearest `Package.swift`. Matches literal target, executable, test, macro and plugin declarations to inventoried Swift or C-family files under `Sources/<name>`, `Tests/<name>`, `Plugins/<name>` or a literal target path. |
+| C targets | Reads C, C++, Objective-C and Objective-C++ sources and headers that belong to a target. Every `#include`, `#import`, `@import` and `#pragma clang module import` counts, in all conditional branches. Headers resolve through the including directory, `publicHeadersPath` or `include`, literal header search paths and the public headers of declared dependencies. A `module.modulemap` in the public header directory is accepted when it only lists the target's own headers under the target's module name. An include inside the same target adds no edge. |
+| Target dependencies | Resolves string, `.byName` and `.target` entries against exact local target names. An unqualified product can also resolve when every package dependency is local and exactly one declares the product. Unmatched names remain unresolved. Importing a target in the same package with no declared path to it, direct or transitive, keeps the local edge, adds a warning with the file path and fails governance. |
 | Package dependencies | Keeps the declared name, registry ID or repository basename. Local package paths must lead to an inventoried manifest inside the scan root. Remote declarations stay external. |
 | Product dependencies | An explicit `.product` edge retains the package identity in `swiftPackage`, which governance can also match. A local product needs one unambiguous target. External modules and products are references by name, with no check that they are installed. |
+
+The `Package.swift` entry in `files` lists declared products in `swiftProducts` and these settings in `swiftSettings`, grouped by target:
+
+| Field | Contents |
+| --- | --- |
+| `linkerSettings` | Linked libraries and frameworks by name, with the line and any `.when` clause. Unsafe flags appear without their values, which can hold private paths. |
+| `resources` | Declared `process`, `copy` and `embedInCode` paths. Architect does not check that the files exist. |
+
+A dependency with a `.when` clause carries `swiftCondition` on its manifest edge, with the platforms, configuration or traits. The edge counts in every configuration. Governance rules match dependencies and imports, not linker settings or resources. A computed setting, resource or condition makes the scan incomplete. Compiler defines and Swift settings are not reported.
+
+A misspelled import looks like an external module. [Compare the scan with a real build](maintenance.md#compare-swift-analysis-with-a-real-build) to catch it.
+
+An external header such as `<Foundation/NSObject.h>` appears as `Foundation`, with the full path in `specifier`. Governance matches either one. An angle include that matches no scanned header is external, so a misspelled one looks like a system header. A quoted include with no match is unresolved.
+
+These C forms make the scan incomplete, so governance fails:
+
+- a target that mixes Swift and C sources, or that has headers but no source file
+- a module map that Architect cannot fully read, that names a different or second module, or that links a library
+- assembly source, a macro in place of a header name, `_Pragma` module imports, or C unsafe flags
+- a skipped, ignored, linked or oversized C file inside a target
+
+C files outside SwiftPM targets are not scanned. C++20 `import` declarations are not read.
 
 Review `warnings`, `unresolved` and `truncated` before relying on the diagram. Computed declarations, manifest mutations, version-specific manifests, source lists or exclusions, aliases, binary and system targets, and missing or ambiguous local targets can prevent a complete scan. Warnings preserve the evidence that was available. Check generated code, build settings, custom operators and compiler-specific syntax separately. Architect does not emulate the compiler or establish which configuration is active.
 
@@ -171,9 +194,9 @@ Rules match direct edges using project-relative paths with forward slashes. A si
 
 ## Know the coverage
 
-The scanner recognizes common literal imports in JavaScript, TypeScript, Python, Go, Swift, Rust, Java, Kotlin and C#. It resolves relative JS and TS imports, Python modules, Go packages in the same module and straightforward Java, Kotlin and Rust paths. C# references are reported by name. Computed imports, aliases, generated code and indirect calls can be missed.
+The scanner recognizes common literal imports in JavaScript, TypeScript, Python, Go, Swift, Rust, Java, Kotlin and C#. It reads C-family files only inside SwiftPM targets. It resolves relative JS and TS imports, Python modules, Go packages in the same module and straightforward Java, Kotlin and Rust paths. C# references are reported by name. Computed imports, aliases, generated code and indirect calls can be missed.
 
-An empty inventory or a scan containing only Swift package manifests sets `truncated` and fails governance. Check the root, file list and ignore patterns. SwiftPM build and workspace state under `.build` and `.swiftpm` stays outside the inventory.
+An empty inventory or a scan containing only Swift package manifests fails. The `analyze`, `map`, `assess`, `design` and `studio` commands still return their report with `ok: false`, an `error` and `truncated: true`. The CLI exits with status 1 and MCP sets `isError`. The `document` command stops before writing a file, and governance fails. Check the root, file list and ignore patterns. SwiftPM build and workspace state under `.build` and `.swiftpm` stays outside the inventory.
 
 The scanner skips symlinks, multiply linked files, common build and dependency directories, `.harness-spi`, binary files and common secret filenames. It reads a restricted set of path patterns from nested `.gitignore`, `.ignore` and `.harness-spiignore` files. Use simple globs and negation. Unsupported or unreadable rules cause the affected subtree to be skipped with a warning. Explicitly exclude sensitive source directories. Filename checks cannot identify every secret.
 
@@ -187,6 +210,7 @@ The `unresolved` counts group unverified imports by `resolutionReason`. An `excl
 | --- | --- |
 | Source files | 2,000 |
 | Individual source file, `go.mod`, `package.json` or root `capabilities.json` | 384 KiB |
+| Individual C, C++ or Objective-C file or module map in a SwiftPM target | 4 MiB |
 | Total source and manifest text | 12 MiB |
 | Directory entries | 25,000 |
 | Nested directories | 20 levels |

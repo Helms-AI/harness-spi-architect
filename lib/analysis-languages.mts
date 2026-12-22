@@ -1,4 +1,5 @@
 import type { SwiftTargetInfo } from './analysis-swift.mts';
+import type { SwiftCondition } from './swift-manifest.mts';
 import { posix } from 'node:path';
 import { excludedPath, isAssetPath, type ImportTargets, type Source } from './analysis-scan.mts';
 import { GoImports, type GoPackages } from './analysis-go.mts';
@@ -25,6 +26,8 @@ export interface DependencyEdge {
   readonly swiftTarget?: SwiftTargetInfo;
   /** Package identity in an explicit SwiftPM product dependency. */
   readonly swiftPackage?: string;
+  /** The `.when` clause of a manifest dependency. The edge exists in every configuration. */
+  readonly swiftCondition?: SwiftCondition;
   /** Original package, target or module name. */
   readonly specifier?: string;
   readonly resolutionReason?: 'excluded' | 'unsupported' | 'missing';

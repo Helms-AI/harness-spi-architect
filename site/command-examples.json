@@ -1,4 +1,5 @@
 {
+  "node test/qualify-swift.mts --root path/to/package": "Build a temporary copy of the Swift package at path/to/package and compare its products, imports and linker inputs with Architect's scan. This runs the package manifest and compiler.",
   "npm run setup:github": "Check that the Architect checkout uses the configured GitHub repository and verify deployment secret names without changing any settings.",
   "node .rules/sync.mjs": "Regenerate Architect’s local harness instructions from .rules/, including the Claude import of AGENTS.md.",
   "node scripts/architect.mts govern --root . --reviewed-source \"$REVIEWED_SHA256:lib/secrets.mjs\" --json '{\"rules\":[{\"from\":\"lib/secrets.mjs\",\"to\":\"node:net\"}]}'": "Use the operator-approved digest in REVIEWED_SHA256 to inspect imports from lib/secrets.mjs. Check for a direct dependency on node:net and report incomplete coverage.",

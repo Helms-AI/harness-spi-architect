@@ -1,4 +1,5 @@
 import { SwiftPackages, type SwiftFileInfo } from './analysis-swift.mts';
+import { moduleName } from './swift-manifest.mts';
 import { productionFile, rank } from './analysis-rank.mts';
 import { parseDeclarations, type Declarations } from './declarations.mts';
 import { ContractEvidence, type ContractSite } from './contract-evidence.mts';
@@ -34,7 +35,9 @@ export interface CycleReview {
   readonly dynamicImports: readonly Evidence[];
   readonly typeImports: readonly Evidence[];
 }
-export interface Analysis {
+/** Present only when a scan found nothing to analyze. The rest of the report stays available for diagnosis. */
+export interface ScanFailure { readonly ok: false; readonly error: string }
+export interface Analysis extends Partial<ScanFailure> {
   readonly reviewedSources?: readonly string[];
   readonly declarations: Declarations | null;
   readonly contractSites: readonly ContractSite[];
@@ -167,6 +170,8 @@ function render(edges: readonly DependencyEdge[], integrations: readonly Integra
   return { dependencies: [...definitions, ...links].join('\n'), context: context.join('\n') };
 }
 
+const emptyScan: ScanFailure = { ok: false, error: 'No supported source files were analyzed beyond package metadata' };
+
 export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const snapshot = inventory(root, options);
   const reviewed = options.reviewedSources?.length
@@ -175,9 +180,9 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const packages = new GoPackages(snapshot.sources);
   const warnings = new Set(snapshot.warnings);
   const swift = new SwiftPackages(snapshot, warnings);
-  if (!snapshot.sources.some(source => source.path !== source.swiftManifest)) {
-    warnings.add('No supported source files were analyzed beyond package metadata');
-  }
+  const sources = [...snapshot.sources, ...swift.clangSources];
+  const empty = !sources.some(source => source.path !== source.swiftManifest);
+  if (empty) warnings.add(emptyScan.error);
   let declarations: Declarations | null = null;
   try { declarations = parseDeclarations(snapshot.capabilitiesText); }
   catch { warnings.add('Invalid capabilities.json. Unable to inspect contract declarations'); }
@@ -191,8 +196,9 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const edges: DependencyEdge[] = [];
   const evidence: Evidence[] = [];
   const signals = new Map<string, Signal>();
-  for (const source of snapshot.sources) {
-    const isSwift = source.language === 'Swift';
+  for (const source of sources) {
+    // SwiftPM resolves Swift files and the C-family files of its targets.
+    const isSwift = source.language === 'Swift' || source.swiftManifest !== undefined;
     const lines = source.text.split(isSwift ? /\r\n?|\n/u : /\r?\n/u);
     languages.add(source.language);
     files.push({ ...swift.info(source), path: source.path, language: source.language, lines: lines.length - (lines.at(-1) === '' ? 1 : 0) });
@@ -234,6 +240,7 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const contractSites = sites.list();
   const integrations = [...signals.values()];
   return {
+    ...(empty ? emptyScan : {}),
     ...reviewed,
     languages: [...languages].sort(), frameworks: [...frameworks].sort(), files, edges, cycles, integrations,
     declarations, contractSites, cycleReviews, processCalls, unresolved, targetOnly,
@@ -271,8 +278,8 @@ export function checkGovernance(analysis: Analysis, rules: readonly DependencyRu
       const owner = edge.swiftTarget;
       const from = pathMatches(edge.from, rule.from) || (owner && (pathMatches(owner.name, rule.from)
         || pathMatches(owner.path, rule.from) || (rule.from.endsWith('/**') && pathMatches(owner.path + '/', rule.from))));
-      const target = edge.kind === 'local' && /\.swift$/iu.test(edge.from) && swiftNames.get(edge.to);
-      if (!from || !(matchesTarget(edge, rule.to) || (target && pathMatches(target, rule.to)))) continue;
+      const target = edge.kind === 'local' && (owner || /\.swift$/iu.test(edge.from)) && swiftNames.get(edge.to);
+      if (!from || !(matchesTarget(edge, rule.to) || (target && (pathMatches(target, rule.to) || pathMatches(moduleName(target), rule.to))))) continue;
       if (violations.length >= 1_000) return { ...review, ok: false, violations, truncated: true };
       violations.push({ ...edge, reason: rule.reason ?? 'Forbidden direct dependency' });
     }
