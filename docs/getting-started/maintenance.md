@@ -51,7 +51,7 @@ The report combines Node V8 profiles mapped to executable syntax with the site's
 Run this check on macOS with Xcode and Swift 6 before a release that changes Swift analysis.
 
 ```sh
-npm run qualify:swift -- --root path/to/package
+node test/qualify-swift.mts --root path/to/package
 ```
 
 **The check runs the package manifest and compiler.** It uses a temporary copy with an empty home directory and removes the copy afterwards. `analyze` and the MCP tools never do this. Use it only on packages you trust.

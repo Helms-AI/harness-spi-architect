@@ -22,7 +22,6 @@
     "typecheck": "tsc --noEmit && tsc -p studio/tsconfig.json --noEmit",
     "build:studio": "node studio/build.mts",
     "coverage": "node test/ratchet/run.mts",
-    "qualify:swift": "node test/qualify-swift.mts",
     "verify": "npm run check:rules && npm run typecheck && npm --prefix site run typecheck && npm run coverage && npm run site:build"
   },
   "bin": {
