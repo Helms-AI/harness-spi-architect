@@ -64,6 +64,8 @@ export function isAssetPath(path: string): boolean {
   return /\.(?:json|css|txt|svg|png|jpe?g|webp|woff2?)$/iu.test(path);
 }
 const maxSource = 384 * 1024;
+// Embedded C libraries often ship as one file. QuickJS is over 2 MiB.
+const maxClang = 4 * 1024 * 1024;
 const maxTotal = 12 * 1024 * 1024;
 const maxSources = 2_000;
 const maxEntries = 25_000;
@@ -260,7 +262,7 @@ export function inventory(root: string, options: ScanOptions = {}): Inventory {
   function clangSource({ path, language, swiftManifest, readable }: ClangFile): Source | undefined {
     if (!readable || sources.length + clangCount >= maxSources || bytes >= maxTotal) return undefined;
     try {
-      const text = readBounded(join(base, path), Math.min(maxSource, maxTotal - bytes), reserve);
+      const text = readBounded(join(base, path), Math.min(maxClang, maxTotal - bytes), reserve);
       if (text === null) return undefined;
       clangCount++;
       return { path, language, text, swiftManifest };

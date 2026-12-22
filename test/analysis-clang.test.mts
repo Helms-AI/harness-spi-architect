@@ -77,6 +77,18 @@ test('a C-only package is a scan, and C files outside SwiftPM targets change not
   assert.deepEqual(header.warnings, []);
 });
 
+test('a large C source, such as an embedded engine, is read in full up to 4 MiB', t => {
+  const tail = '\n#include <WorkshopHost/Host.h>\n';
+  const lines = 'int x;\n'.repeat(2 * 1024 * 1024 / 7) + tail;
+  const root = project(t, { ...base, 'Sources/CLib/engine.c': lines, 'Sources/CLib/edge.c': ' '.repeat(4 * 1024 * 1024) });
+  const report = analyze(root);
+  assert.deepEqual(report.warnings, []);
+  assert.equal(passes(report), true);
+  assert.deepEqual(checkGovernance(report, [{ from: 'Sources/CLib/engine.c', to: 'WorkshopHost' }]).violations.map(item => item.line), [lines.split('\n').length - 1]);
+  // Other languages keep the smaller limit.
+  assert.match(analyze(project(t, { ...base, 'Sources/App/Big.swift': ' '.repeat(400 * 1024) })).warnings.join(), /Oversized/u);
+});
+
 test('a module map that keeps the target name passes, and any other map fails closed', t => {
   const map = 'Sources/C-Base/public/module.modulemap';
   const plain = analyze(project(t, { ...base, [map]: '/* note */ module C_Base [system] {\n  umbrella header "base.h" // main\n  export *\n  module * { export * }\n}\n' }));
@@ -112,7 +124,7 @@ test('C forms that cannot be fully analyzed keep failing closed', t => {
     [/no matching target/u, { 'Sources/CLib/bad.c': '#include "gone.h"' }],
     [/Skipped.*C source/u, { 'Sources/CLib/token.c': '#include <Hidden/H.h>' }],
     [/Skipped.*C source/u, { '.gitignore': 'lib.c\n' }],
-    [/Skipped.*C source/u, { 'Sources/CLib/big.c': ' '.repeat(400 * 1024) }],
+    [/Skipped.*C source/u, { 'Sources/CLib/big.c': ' '.repeat(4 * 1024 * 1024 + 1) }],
     [/Skipped.*C source/u, { 'Sources/CLib/latin.c': Buffer.from([0x2f, 0x2f, 0xff, 0xfe]) }],
     [/Skipped.*C source/u, { 'Sources/CLib/made.generated.h': '' }],
     [/unsupported.*C build setting/iu, { 'Package.swift': packageText('.target(name: "CLib", cSettings: [.unsafeFlags(["-I../x"])])') }],

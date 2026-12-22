@@ -43,6 +43,8 @@ export function* clangImports(text: string, warnings: Set<string>): Generator<Cl
   let line = 1;
   let newline = text.indexOf('\n');
   for (const match of text.matchAll(matcher)) {
+    // Plain literals and line comments carry no import.
+    if (/^(?:["']|\/\/)/u.test(match[0])) continue;
     const { block, closed, raw, pragma, directive, quote, angle, clang, imported, at, module = imported }: Partial<Record<string, string>> = { ...match.groups };
     if ((block && !closed) || (raw && !raw.endsWith('"'))) warnings.add('Incomplete C comment or literal');
     if (!pragma && !directive && !clang && !at) continue;

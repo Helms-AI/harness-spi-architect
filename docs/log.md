@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Raised the [size limit for one C file](getting-started/analysis.md#know-the-coverage) in a Swift package target to 4 MiB.
 - Extended the [real build comparison](getting-started/maintenance.md#compare-swift-analysis-with-a-real-build) to C sources, linker settings, resources and conditions.
 - Documented [C targets in Swift packages](getting-started/analysis.md#trace-a-swift-package) and the C forms that still fail governance, including which module maps are accepted.
 - Documented [linker settings, resources and dependency conditions](getting-started/analysis.md#trace-a-swift-package) in Swift analysis.

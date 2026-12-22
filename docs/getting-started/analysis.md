@@ -6,7 +6,7 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-22T14:02:00Z"
+  at: "2026-12-22T15:19:00Z"
 stale_after: "2027-06-22T13:20:00Z"
 ---
 
@@ -210,6 +210,7 @@ The `unresolved` counts group unverified imports by `resolutionReason`. An `excl
 | --- | --- |
 | Source files | 2,000 |
 | Individual source file, `go.mod`, `package.json` or root `capabilities.json` | 384 KiB |
+| Individual C, C++ or Objective-C file or module map in a SwiftPM target | 4 MiB |
 | Total source and manifest text | 12 MiB |
 | Directory entries | 25,000 |
 | Nested directories | 20 levels |
