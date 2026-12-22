@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
 import type { DependencyEdge, Reference } from './analysis-languages.mts';
 import { goPackagePath } from './analysis-go.mts';
-import type { Inventory, Source } from './analysis-scan.mts';
+import type { ClangFile, Inventory, Source } from './analysis-scan.mts';
+import { clangImports, type ClangImport } from './clang-syntax.mts';
 import { excludedPath } from './reviewed-source.mts';
 import { moduleName, parseSwiftManifest, type SwiftCondition, type SwiftDependency, type SwiftLinkerSetting, type SwiftManifest, type SwiftProduct,
   type SwiftResource, type SwiftTarget } from './swift-manifest.mts';
@@ -43,6 +44,7 @@ interface PackageScope {
 const external: Destination = { kind: 'external' };
 const missing: Destination = { kind: 'unresolved', reason: 'missing' };
 const unsupported: Destination = { kind: 'unresolved', reason: 'unsupported' };
+const undeclared = 'Import of a SwiftPM target missing from the target dependencies';
 
 // All destinations are keys in the admitted inventory. Never open a path from Swift code.
 function destination(base: string, path: string, sibling: boolean, warnings: Set<string>): Destination {
@@ -60,12 +62,14 @@ function targetDirectory(target: SwiftTarget): string {
   return target.path ?? parent + '/' + target.name;
 }
 
-interface Origin { readonly owner?: SwiftTargetInfo | undefined; readonly swiftPackage?: string | undefined; readonly condition?: SwiftCondition | undefined }
-function reference(from: string, line: number, specifier: string, target: Destination, { owner, swiftPackage, condition }: Origin = {}): Reference {
+interface Origin { readonly owner?: SwiftTargetInfo | undefined; readonly swiftPackage?: string | undefined; readonly condition?: SwiftCondition | undefined;
+  /** Name of an external dependency when it differs from the specifier. */
+  readonly external?: string | undefined }
+function reference(from: string, line: number, specifier: string, target: Destination, { owner, swiftPackage, condition, external }: Origin = {}): Reference {
   const site = { from, line, ...(owner ? { swiftTarget: owner } : {}), ...(swiftPackage ? { swiftPackage } : {}),
     ...(condition ? { swiftCondition: condition } : {}) };
   const resolved: DependencyEdge = target.kind === 'local' ? { ...site, kind: 'local', specifier, to: target.path }
-    : target.kind === 'external' ? { ...site, kind: 'external', to: specifier }
+    : target.kind === 'external' ? { ...site, kind: 'external', to: external ?? specifier, ...(external && external !== specifier ? { specifier } : {}) }
     : { ...site, kind: 'unresolved', to: specifier, specifier, resolutionReason: target.reason };
   return { line, specifier, call: false, resolved };
 }
@@ -79,8 +83,14 @@ export class SwiftPackages {
   readonly #warnings: Set<string>;
   #diagnostics = 0;
   readonly #directories = new Map<string, Module>();
+  readonly #headers = new Map<string, Module>();
+  /** Modules by the path other targets use to include their public headers. */
+  readonly #publicHeaders = new Map<string, Module[]>();
+  // Files arrive grouped by target. Keep one result, because a set per target grows quadratically.
+  #reached: { readonly from: Module; readonly modules: ReadonlySet<Module> } | undefined;
+  readonly #clang: Source[] = [];
 
-  constructor({ sources, skippedDirectories }: Inventory, warnings: Set<string>) {
+  constructor({ sources, skippedDirectories, clangFiles, clangSource }: Inventory, warnings: Set<string>) {
     this.#warnings = warnings;
     const files = sources.filter(source => source.language === 'Swift');
     let remaining = 10_000;
@@ -119,30 +129,73 @@ export class SwiftPackages {
       if (!file.swiftManifest || file.swiftManifest === file.path) continue;
       const scope = this.#scopes.get(file.swiftManifest);
       if (!scope) continue;
-      let dir = posix.dirname(file.path);
-      let owner: Module | undefined;
-      for (;;) {
-        const candidate = this.#directories.get(dir);
-        if (candidate && scope.modules.get(moduleName(candidate.target.name)) === candidate) {
-          if (owner) {
-            warnings.add('Overlapping SwiftPM target paths limit module resolution');
-            owner.destination = candidate.destination = unsupported;
-            owner = undefined;
-            break;
-          }
-          owner = candidate;
-        }
-        if (dir === '.') break;
-        dir = posix.dirname(dir);
-      }
+      const owner = this.#owner(scope, file.path);
       if (!owner) warnings.add('Swift source outside recognized SwiftPM targets limits module resolution');
       if (owner?.info && owner.destination !== unsupported) {
         owner.destination = { kind: 'local', path: owner.info.path };
         this.#owners.set(file.path, owner);
       }
     }
+    this.#own(clangFiles, clangSource);
     for (const scope of this.#scopes.values()) this.#products(scope);
     for (const scope of this.#scopes.values()) this.#resolve(scope);
+  }
+
+  /** C-family files that belong to a target. */
+  get clangSources(): readonly Source[] { return this.#clang; }
+
+  #owner(scope: PackageScope, path: string): Module | undefined {
+    let owner: Module | undefined;
+    for (let dir = posix.dirname(path); ; dir = posix.dirname(dir)) {
+      const candidate = this.#directories.get(dir);
+      if (candidate && scope.modules.get(moduleName(candidate.target.name)) === candidate) {
+        if (owner) {
+          this.#warnings.add('Overlapping SwiftPM target paths limit module resolution');
+          owner.destination = candidate.destination = unsupported;
+          return undefined;
+        }
+        owner = candidate;
+      }
+      if (dir === '.') return owner;
+    }
+  }
+
+  // A C target needs a source file. SwiftPM cannot link a target that has only headers,
+  // and it rejects a target that mixes Swift with C sources.
+  #own(files: readonly ClangFile[], read: Inventory['clangSource']): void {
+    const swift = new Set(this.#owners.values());
+    const targets = new Map<Module, ClangFile[]>();
+    for (const file of files) {
+      const scope = this.#scopes.get(file.swiftManifest);
+      const owner = scope && this.#owner(scope, file.path);
+      if (!owner) continue;
+      if (!swift.has(owner)) {
+        const members = targets.get(owner);
+        if (members) members.push(file);
+        else targets.set(owner, [file]);
+      } else if (file.kind === 'source' || file.kind === 'assembly') this.#warnings.add('SwiftPM target mixes Swift and C sources');
+    }
+    for (const [owner, members] of targets) {
+      if (!owner.info || owner.destination === unsupported || !members.some(file => file.kind === 'source')) continue;
+      owner.destination = { kind: 'local', path: owner.info.path };
+      const visible = posix.join(owner.info.path, owner.target.publicHeaders ?? 'include') + '/';
+      for (const file of members) {
+        if (file.kind === 'moduleMap') this.#warnings.add('Custom module map in a C target limits module resolution');
+        else if (file.kind === 'assembly') this.#warnings.add('Unsupported assembly source in a C target limits analysis');
+        else {
+          const source = read(file);
+          if (!source) { this.#warnings.add('Skipped, oversized or unreadable C source in a SwiftPM target limits analysis'); continue; }
+          this.#clang.push(source);
+          this.#owners.set(file.path, owner);
+          this.#headers.set(file.path, owner);
+          if (!file.path.startsWith(visible)) continue;
+          const name = file.path.slice(visible.length);
+          const providers = this.#publicHeaders.get(name);
+          if (providers) providers.push(owner);
+          else this.#publicHeaders.set(name, [owner]);
+        }
+      }
+    }
   }
 
   #report(file: Source, issues: ReadonlySet<string>): void {
@@ -230,7 +283,7 @@ export class SwiftPackages {
     }
     for (const target of scope.manifest.targets) {
       const owner = scope.modules.get(moduleName(target.name));
-      if (owner?.destination.kind !== 'local') this.#warnings.add('SwiftPM target has no unambiguous Swift source directory');
+      if (owner?.destination.kind !== 'local') this.#warnings.add('SwiftPM target has no unambiguous source directory');
       for (const dep of target.dependencies) {
         const resolved = this.#dependency(scope, dep);
         declarations.push(reference(scope.path, dep.line, dep.name, resolved, { owner: owner?.info, swiftPackage: dep.package, condition: dep.condition }));
@@ -247,16 +300,50 @@ export class SwiftPackages {
   }
 
   // Follow declared target dependencies, including products of local packages.
-  #reaches(from: Module, path: string): boolean {
+  #reachable(from: Module): ReadonlySet<Module> {
+    if (this.#reached?.from === from) return this.#reached.modules;
     const seen = new Set<Module>([from]);
+    this.#reached = { from, modules: seen };
     for (const module of seen) {
-      if (module.info?.path === path) return true;
       for (const target of module.imports.values()) {
         const next = target.kind === 'local' ? this.#directories.get(target.path) : undefined;
         if (next) seen.add(next);
       }
     }
-    return false;
+    return seen;
+  }
+
+  // SwiftPM builds imports of transitive dependencies. Without any declared path the build
+  // fails or depends on target order, so keep the edge as evidence and warn.
+  #module(scope: PackageScope | undefined, owner: Module | undefined, name: string, issues: Set<string>): Destination {
+    const local = scope?.modules.get(name);
+    const declared = owner?.imports.get(name);
+    if (owner && local?.destination.kind === 'local' && !declared && !this.#reachable(owner).has(local)) issues.add(undeclared);
+    return declared === unsupported ? unsupported : local?.destination ?? declared ?? external;
+  }
+
+  // Search the including directory, the target's own header paths, then public headers of its dependencies.
+  // An undefined result is an include inside the same target, which is not a dependency.
+  #header(file: Source, scope: PackageScope, owner: Module, targetPath: string, { form, path }: ClangImport, issues: Set<string>): Destination | undefined {
+    if (path.length > 512 || /^(?:\/|[A-Za-z]:)|[\x00-\x1f\\]/u.test(path) || (form === 'angle' && posix.normalize(path).startsWith('..'))) {
+      issues.add('Unsupported C include syntax skipped');
+      return undefined;
+    }
+    const reachable = this.#reachable(owner);
+    const providers = this.#publicHeaders.get(posix.normalize(path)) ?? [];
+    const roots = [...(form === 'quote' ? [posix.dirname(file.path)] : []),
+      ...(owner.target.headerPaths ?? []).map(dir => posix.join(targetPath, dir))];
+    const target = roots.map(dir => this.#headers.get(posix.join(dir, path))).find(module => module !== undefined)
+      ?? providers.find(module => module === owner) ?? providers.find(module => reachable.has(module))
+      ?? providers.find(module => scope.modules.get(moduleName(module.target.name)) === module);
+    if (target) {
+      if (target === owner) return undefined;
+      if (!reachable.has(target)) issues.add(undeclared);
+      return target.destination;
+    }
+    const generated = /^(?:.*\/)?([^/]+)-Swift\.h$/u.exec(path)?.[1];
+    if (generated && scope.modules.has(generated)) return this.#module(scope, owner, generated, issues);
+    return form === 'quote' ? missing : external;
   }
 
   info(file: Source): SwiftFileInfo {
@@ -276,16 +363,19 @@ export class SwiftPackages {
     const owner = this.#owners.get(file.path);
     const issues = new Set<string>();
     const { swiftTarget } = this.info(file);
-    for (const ref of swiftImports(swiftTokens(file.text, issues), issues)) {
-      const local = scope?.modules.get(ref.specifier)?.destination;
-      const declared = owner?.imports.get(ref.specifier);
-      // SwiftPM builds imports of transitive dependencies. Without any declared path the build
-      // fails or depends on target order, so keep the edge as evidence and warn.
-      if (owner && local?.kind === 'local' && !declared && !this.#reaches(owner, local.path)) {
-        issues.add('Import of a SwiftPM target missing from the target dependencies');
+    if (file.language !== 'Swift') {
+      if (!scope || !owner || !swiftTarget) return;
+      for (const include of clangImports(file.text, issues)) {
+        const target = include.form === 'module' ? this.#module(scope, owner, include.path, issues)
+          : this.#header(file, scope, owner, swiftTarget.path, include, issues);
+        // A framework or package header names its module first, as in <Foundation/NSObject.h>.
+        if (target) yield reference(file.path, include.line, include.path, target, { owner: swiftTarget, external: include.path.split('/')[0] });
       }
-      const resolved = declared === unsupported ? unsupported : local ?? declared ?? external;
-      yield reference(file.path, ref.line, ref.specifier, resolved, { owner: swiftTarget });
+      this.#report(file, issues);
+      return;
+    }
+    for (const ref of swiftImports(swiftTokens(file.text, issues), issues)) {
+      yield reference(file.path, ref.line, ref.specifier, this.#module(scope, owner, ref.specifier, issues), { owner: swiftTarget });
     }
     this.#report(file, issues);
     yield* this.#declarations.get(file.path) ?? [];

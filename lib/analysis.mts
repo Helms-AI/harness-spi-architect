@@ -179,7 +179,8 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const packages = new GoPackages(snapshot.sources);
   const warnings = new Set(snapshot.warnings);
   const swift = new SwiftPackages(snapshot, warnings);
-  const empty = !snapshot.sources.some(source => source.path !== source.swiftManifest);
+  const sources = [...snapshot.sources, ...swift.clangSources];
+  const empty = !sources.some(source => source.path !== source.swiftManifest);
   if (empty) warnings.add(emptyScan.error);
   let declarations: Declarations | null = null;
   try { declarations = parseDeclarations(snapshot.capabilitiesText); }
@@ -194,8 +195,9 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const edges: DependencyEdge[] = [];
   const evidence: Evidence[] = [];
   const signals = new Map<string, Signal>();
-  for (const source of snapshot.sources) {
-    const isSwift = source.language === 'Swift';
+  for (const source of sources) {
+    // SwiftPM resolves Swift files and the C-family files of its targets.
+    const isSwift = source.language === 'Swift' || source.swiftManifest !== undefined;
     const lines = source.text.split(isSwift ? /\r\n?|\n/u : /\r?\n/u);
     languages.add(source.language);
     files.push({ ...swift.info(source), path: source.path, language: source.language, lines: lines.length - (lines.at(-1) === '' ? 1 : 0) });
@@ -275,7 +277,7 @@ export function checkGovernance(analysis: Analysis, rules: readonly DependencyRu
       const owner = edge.swiftTarget;
       const from = pathMatches(edge.from, rule.from) || (owner && (pathMatches(owner.name, rule.from)
         || pathMatches(owner.path, rule.from) || (rule.from.endsWith('/**') && pathMatches(owner.path + '/', rule.from))));
-      const target = edge.kind === 'local' && /\.swift$/iu.test(edge.from) && swiftNames.get(edge.to);
+      const target = edge.kind === 'local' && (owner || /\.swift$/iu.test(edge.from)) && swiftNames.get(edge.to);
       if (!from || !(matchesTarget(edge, rule.to) || (target && pathMatches(target, rule.to)))) continue;
       if (violations.length >= 1_000) return { ...review, ok: false, violations, truncated: true };
       violations.push({ ...edge, reason: rule.reason ?? 'Forbidden direct dependency' });

@@ -46,7 +46,7 @@
     {
       "kind": "MCP",
       "name": "architect_analyze",
-      "summary": "Trace declared contracts to providers, consumers and tests. Inspect Swift imports and SwiftPM targets, linker settings, resources and conditions, package and asset imports, process calls, type-only references, dynamic loads, cycles and coverage gaps."
+      "summary": "Trace declared contracts to providers, consumers and tests. Inspect Swift and C imports in SwiftPM targets, linker settings, resources and conditions, package and asset imports, process calls, type-only references, dynamic loads, cycles and coverage gaps."
     },
     {
       "kind": "MCP",

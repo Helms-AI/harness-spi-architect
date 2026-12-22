@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Documented [C targets in Swift packages](getting-started/analysis.md#trace-a-swift-package) and the C forms that still fail governance.
 - Documented [linker settings, resources and dependency conditions](getting-started/analysis.md#trace-a-swift-package) in Swift analysis.
 - Documented how [empty scans](getting-started/analysis.md#know-the-coverage) fail in inspection commands over the CLI and MCP.
 - Documented the maintainer check that [compares Swift analysis with a real build](getting-started/maintenance.md#compare-swift-analysis-with-a-real-build), the `swiftProducts` field and known Swift gaps.

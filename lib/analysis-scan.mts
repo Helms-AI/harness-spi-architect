@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, opendirSync, read
 import { join, posix, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { createHash } from 'node:crypto';
+import { clangType, type ClangType } from './clang-syntax.mts';
 import { goPackagePath, parseGoModule, type GoModule } from './analysis-go.mts';
 import { parseJsPackage, type JsPackage } from './analysis-js.mts';
 import { excludedPath, protectedFolder, reviewedIndex, type ReviewedSource } from './reviewed-source.mts';
@@ -17,9 +18,18 @@ export interface Source {
   readonly goModule?: GoModule;
   readonly jsPackage?: JsPackage;
 }
+/** A C-family file below a SwiftPM manifest. Its text is read only if a target owns it. */
+export interface ClangFile extends ClangType {
+  readonly path: string;
+  readonly swiftManifest: string;
+  readonly readable: boolean;
+}
 export interface Inventory {
   readonly sources: readonly Source[];
   readonly targets: ImportTargets;
+  readonly clangFiles: readonly ClangFile[];
+  /** Read one listed file within the same limits as other sources. */
+  clangSource(file: ClangFile): Source | undefined;
   readonly skippedDirectories: readonly string[];
   readonly capabilitiesText?: string;
   readonly warnings: readonly string[];
@@ -134,6 +144,8 @@ export function inventory(root: string, options: ScanOptions = {}): Inventory {
   const base = resolve(root);
   if (!lstatSync(base).isDirectory()) throw new Error('Analysis requires a directory, not a symlink or file');
   const sources: Source[] = [];
+  const clangFiles: ClangFile[] = [];
+  let clangCount = 0;
   const skippedDirectories: string[] = [];
   const assets = new Set<string>();
   const protectedFiles = new Set<string>();
@@ -245,6 +257,15 @@ export function inventory(root: string, options: ScanOptions = {}): Inventory {
       return goTargets.get(path) === scope;
     },
   };
+  function clangSource({ path, language, swiftManifest, readable }: ClangFile): Source | undefined {
+    if (!readable || sources.length + clangCount >= maxSources || bytes >= maxTotal) return undefined;
+    try {
+      const text = readBounded(join(base, path), Math.min(maxSource, maxTotal - bytes), reserve);
+      if (text === null) return undefined;
+      clangCount++;
+      return { path, language, text, swiftManifest };
+    } catch { return undefined; }
+  }
   function metadata(parent: string, entry: Dirent, rules: readonly IgnoreRule[]): string | undefined {
     const file = parent + entry.name;
     if (entry.isFile() && file.length <= 512 && !ignored(file, false, rules)) {
@@ -326,6 +347,12 @@ export function inventory(root: string, options: ScanOptions = {}): Inventory {
         warnings.add('Skipped or linked Swift source limits analysis');
         continue;
       }
+      const clang = swiftManifest && !entry.isDirectory() && !name.startsWith('.') ? clangType(name) : undefined;
+      if (clang && swiftManifest) {
+        clangFiles.push({ ...clang, path: file, swiftManifest, readable: entry.isFile() && file.length <= 512 && !/[\x00-\x1f\\]/u.test(name)
+          && !excludedPath(name) && !/\.generated\.[^.]+$/iu.test(name) && !ignored(file, false, rules) });
+        if (entry.isFile()) continue;
+      }
       if ((options.skipHidden && name.startsWith('.')) || entry.isSymbolicLink()
         || /[\x00-\x1f\\]/u.test(name) || file.length > 512 || ignored(file, entry.isDirectory(), rules)) {
         if (swiftManifest && (entry.isDirectory() || entry.isSymbolicLink())) skippedDirectories.push(file);
@@ -362,7 +389,7 @@ export function inventory(root: string, options: ScanOptions = {}): Inventory {
   if (goMembers.size) warnings.add('Incomplete review of a protected Go package');
   if (accepted.size !== pins.size) warnings.add('Reviewed source missing, ineligible, unreadable or changed. Verify approved paths and SHA-256 digests');
   return {
-    sources, targets, skippedDirectories, warnings: [...warnings], truncated: warnings.size > 0,
+    sources, targets, clangFiles, clangSource, skippedDirectories, warnings: [...warnings], truncated: warnings.size > 0,
     ...(capabilitiesText !== undefined ? { capabilitiesText } : {}),
   };
 }
