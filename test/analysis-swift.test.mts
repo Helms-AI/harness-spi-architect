@@ -473,3 +473,21 @@ test('governance follows the detected language for extension variants and explai
   assert.equal(gate.truncated, false);
   assert.deepEqual(gate.violations.map(edge => edge.from), [manifest, 'Sources/Plugin/Entry.SWIFT']);
 });
+
+test('analysis reports linker settings, resources and conditional dependencies without affecting governance', t => {
+  const { root, write } = project(t);
+  write(manifest, 'let package = Package(name: "App", targets: [.target(name: "Core"), .target(name: "Plugin", dependencies: ['
+    + '.target(name: "Core", condition: .when(platforms: [.linux]))],\n  resources: [.process("Assets")], '
+    + 'linkerSettings: [.linkedFramework("Security", .when(platforms: [.macOS]))])])');
+  write(plugin, 'import Core');
+  write('Sources/Core/Core.swift', 'struct Item {}');
+  const report = analyze(root);
+  assert.deepEqual(report.warnings, []);
+  assert.deepEqual(report.files.find(file => file.path === manifest)?.swiftSettings, [{ target: 'Plugin',
+    linkerSettings: [{ kind: 'linkedFramework', name: 'Security', line: 2, condition: { platforms: ['macos'] } }],
+    resources: [{ rule: 'process', path: 'Assets', line: 2 }] }]);
+  assert.deepEqual(report.edges.map(edge => [edge.from, edge.swiftCondition]), [[manifest, { platforms: ['linux'] }], [plugin, undefined]]);
+  assert.equal(checkGovernance(report, [{ from: '**', to: 'Other' }]).ok, true);
+  assert.equal(checkGovernance(report, [{ from: 'Plugin', to: 'Core' }]).violations.length, 2);
+  assert.ok(isSnapshot(report));
+});

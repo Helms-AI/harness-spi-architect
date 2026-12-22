@@ -3,15 +3,24 @@ import type { DependencyEdge, Reference } from './analysis-languages.mts';
 import { goPackagePath } from './analysis-go.mts';
 import type { Inventory, Source } from './analysis-scan.mts';
 import { excludedPath } from './reviewed-source.mts';
-import { parseSwiftManifest, type SwiftDependency, type SwiftManifest, type SwiftProduct, type SwiftTarget } from './swift-manifest.mts';
+import { moduleName, parseSwiftManifest, type SwiftCondition, type SwiftDependency, type SwiftLinkerSetting, type SwiftManifest, type SwiftProduct,
+  type SwiftResource, type SwiftTarget } from './swift-manifest.mts';
 import { swiftImports, swiftTokens } from './swift-syntax.mts';
 
 export interface SwiftTargetInfo { readonly name: string; readonly path: string }
+/** Linker settings and resources that one manifest target declares. */
+export interface SwiftTargetSettings {
+  readonly target: string;
+  readonly linkerSettings: readonly SwiftLinkerSetting[];
+  readonly resources: readonly SwiftResource[];
+}
 export interface SwiftFileInfo {
   readonly swiftTarget?: SwiftTargetInfo;
   readonly swiftPackage?: string;
   /** Products declared by this manifest. */
   readonly swiftProducts?: readonly SwiftProduct[];
+  /** Targets in this manifest that declare linker settings or resources. */
+  readonly swiftSettings?: readonly SwiftTargetSettings[];
 }
 type Destination =
   | { readonly kind: 'local'; readonly path: string }
@@ -51,12 +60,10 @@ function targetDirectory(target: SwiftTarget): string {
   return target.path ?? parent + '/' + target.name;
 }
 
-function moduleName(name: string): string {
-  return name.replace(/[^\p{L}\p{N}_]/gu, '_').replace(/^[0-9]/u, '_');
-}
-
-function reference(from: string, line: number, specifier: string, target: Destination, owner?: SwiftTargetInfo, swiftPackage?: string): Reference {
-  const site = { from, line, ...(owner ? { swiftTarget: owner } : {}), ...(swiftPackage ? { swiftPackage } : {}) };
+interface Origin { readonly owner?: SwiftTargetInfo | undefined; readonly swiftPackage?: string | undefined; readonly condition?: SwiftCondition | undefined }
+function reference(from: string, line: number, specifier: string, target: Destination, { owner, swiftPackage, condition }: Origin = {}): Reference {
+  const site = { from, line, ...(owner ? { swiftTarget: owner } : {}), ...(swiftPackage ? { swiftPackage } : {}),
+    ...(condition ? { swiftCondition: condition } : {}) };
   const resolved: DependencyEdge = target.kind === 'local' ? { ...site, kind: 'local', specifier, to: target.path }
     : target.kind === 'external' ? { ...site, kind: 'external', to: specifier }
     : { ...site, kind: 'unresolved', to: specifier, specifier, resolutionReason: target.reason };
@@ -83,7 +90,9 @@ export class SwiftPackages {
       const manifest = parseSwiftManifest(swiftTokens(file.text, issues), issues);
       this.#report(file, issues);
       remaining -= manifest.packages.length + manifest.targets.length + manifest.products.length;
-      for (const target of manifest.targets) remaining -= target.dependencies.length;
+      for (const { dependencies, linkerSettings, resources, headerPaths } of manifest.targets) {
+        remaining -= dependencies.length + (linkerSettings?.length ?? 0) + (resources?.length ?? 0) + (headerPaths?.length ?? 0);
+      }
       for (const product of manifest.products) remaining -= product.targets.length;
       if (remaining < 0) {
         warnings.add('SwiftPM declaration limit reached');
@@ -224,7 +233,7 @@ export class SwiftPackages {
       if (owner?.destination.kind !== 'local') this.#warnings.add('SwiftPM target has no unambiguous Swift source directory');
       for (const dep of target.dependencies) {
         const resolved = this.#dependency(scope, dep);
-        declarations.push(reference(scope.path, dep.line, dep.name, resolved, owner?.info, dep.package));
+        declarations.push(reference(scope.path, dep.line, dep.name, resolved, { owner: owner?.info, swiftPackage: dep.package, condition: dep.condition }));
         const imported = resolved.kind === 'local' ? this.#directories.get(resolved.path)?.target.name : dep.name;
         if (!imported || !owner) continue;
         const name = moduleName(imported);
@@ -254,9 +263,12 @@ export class SwiftPackages {
     const manifest = this.#scopes.get(file.path)?.manifest;
     const swiftPackage = manifest?.name;
     const swiftProducts = manifest?.products.length ? manifest.products : undefined;
+    const swiftSettings = manifest?.targets.filter(target => target.linkerSettings || target.resources)
+      .map(({ name, linkerSettings = [], resources = [] }): SwiftTargetSettings => ({ target: name, linkerSettings, resources }));
     const owner = this.#owners.get(file.path);
     const swiftTarget = owner?.destination.kind === 'local' ? owner.info : undefined;
-    return { ...(swiftPackage ? { swiftPackage } : {}), ...(swiftProducts ? { swiftProducts } : {}), ...(swiftTarget ? { swiftTarget } : {}) };
+    return { ...(swiftPackage ? { swiftPackage } : {}), ...(swiftProducts ? { swiftProducts } : {}),
+      ...(swiftSettings?.length ? { swiftSettings } : {}), ...(swiftTarget ? { swiftTarget } : {}) };
   }
 
   *references(file: Source): Generator<Reference> {
@@ -273,7 +285,7 @@ export class SwiftPackages {
         issues.add('Import of a SwiftPM target missing from the target dependencies');
       }
       const resolved = declared === unsupported ? unsupported : local ?? declared ?? external;
-      yield reference(file.path, ref.line, ref.specifier, resolved, swiftTarget);
+      yield reference(file.path, ref.line, ref.specifier, resolved, { owner: swiftTarget });
     }
     this.#report(file, issues);
     yield* this.#declarations.get(file.path) ?? [];

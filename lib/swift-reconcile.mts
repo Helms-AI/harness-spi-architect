@@ -1,7 +1,7 @@
 // Compare a static scan with records from a finished build. Pure data in, findings out.
 // Collecting the records runs the manifest and compiler, so it lives in test/qualify-swift.mts.
 import type { Analysis, Evidence } from './analysis.mts';
-import type { SwiftProduct } from './swift-manifest.mts';
+import { moduleName, type SwiftProduct } from './swift-manifest.mts';
 
 export interface FileImports { readonly file: string; readonly modules: readonly string[] }
 export interface LinkedProduct { readonly product: string; readonly modules: readonly string[] }
@@ -32,9 +32,6 @@ export interface Reconciliation {
 }
 
 const root = 'Package.swift';
-function moduleName(name: string): string {
-  return name.replace(/[^\p{L}\p{N}_]/gu, '_').replace(/^[0-9]/u, '_');
-}
 function productKey({ name, kind, targets }: SwiftProduct): string {
   return kind + ' ' + name + ' [' + [...targets].sort().join(', ') + ']';
 }

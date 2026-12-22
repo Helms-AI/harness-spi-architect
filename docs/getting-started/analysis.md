@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-22T03:00:00Z"
-stale_after: "2027-06-22T03:00:00Z"
+  at: "2026-12-22T13:20:00Z"
+stale_after: "2027-06-22T13:20:00Z"
 ---
 
 Suppose a checkout service imports a pricing adapter directly. You want to replace pricing without editing every caller. Start with the import graph, confirm the call sites and then choose a contract.
@@ -98,7 +98,16 @@ The manifest declaration also contributes an edge with its own file and line. Ma
 | Package dependencies | Keeps the declared name, registry ID or repository basename. Local package paths must lead to an inventoried manifest inside the scan root. Remote declarations stay external. |
 | Product dependencies | An explicit `.product` edge retains the package identity in `swiftPackage`, which governance can also match. A local product needs one unambiguous target. External modules and products are references by name, with no check that they are installed. |
 
-The `Package.swift` entry in `files` lists declared products in `swiftProducts`. Linker settings, resources and dependency conditions are not reported. A target with only C-family sources is unresolved, so the scan is incomplete and governance fails. A misspelled import looks like an external module. [Compare the scan with a real build](maintenance.md#compare-swift-analysis-with-a-real-build) to catch it.
+The `Package.swift` entry in `files` lists declared products in `swiftProducts` and these settings in `swiftSettings`, grouped by target:
+
+| Field | Contents |
+| --- | --- |
+| `linkerSettings` | Linked libraries and frameworks by name, with the line and any `.when` clause. Unsafe flags appear without their values, which can hold private paths. |
+| `resources` | Declared `process`, `copy` and `embedInCode` paths. Architect does not check that the files exist. |
+
+A dependency with a `.when` clause carries `swiftCondition` on its manifest edge, with the platforms, configuration or traits. The edge counts in every configuration. Governance rules match dependencies and imports, not linker settings or resources. A computed setting, resource or condition makes the scan incomplete. Compiler defines and Swift settings are not reported.
+
+A target with only C-family sources is unresolved, so the scan is incomplete and governance fails. A misspelled import looks like an external module. [Compare the scan with a real build](maintenance.md#compare-swift-analysis-with-a-real-build) to catch it.
 
 Review `warnings`, `unresolved` and `truncated` before relying on the diagram. Computed declarations, manifest mutations, version-specific manifests, source lists or exclusions, aliases, binary and system targets, and missing or ambiguous local targets can prevent a complete scan. Warnings preserve the evidence that was available. Check generated code, build settings, custom operators and compiler-specific syntax separately. Architect does not emulate the compiler or establish which configuration is active.
 
