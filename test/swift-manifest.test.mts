@@ -163,7 +163,7 @@ test('SwiftPM keeps literal linker settings, resources and conditions and hides 
   const parsed = read(`let package = Package(name: "App", targets: [.target(name: "Core", dependencies: [
       .target(name: "Extra", condition: .when(platforms: [.macOS, .custom("FreeBSD")], configuration: .debug)),
       .product(name: "Kit", package: "kit", condition: .when(traits: ["Fast"])), .byName(name: "Plain", condition: nil)],
-    resources: [.process("Assets", localization: .default), Resource.copy("Raw/a.txt"), .embedInCode("key.txt")],
+    resources: [.process("Assets", localization: .default), Resource.copy("Raw/a#1.txt"), .embedInCode("key.txt")],
     cSettings: [.headerSearchPath("private"), .define("X", to: "1")], cxxSettings: [.headerSearchPath("cxx", .when(platforms: [.linux]))],
     linkerSettings: [.linkedLibrary("sqlite3", .when(configuration: .release)), .linkedFramework("Security"), .unsafeFlags(["-L/private/place"])],
     publicHeadersPath: "public")])`);
@@ -175,7 +175,7 @@ test('SwiftPM keeps literal linker settings, resources and conditions and hides 
       { name: 'Kit', line: 3, kind: 'product', package: 'kit', condition: { traits: ['Fast'] } },
       { name: 'Plain', line: 3, kind: 'byName' },
     ],
-    resources: [{ rule: 'process', path: 'Assets', line: 4 }, { rule: 'copy', path: 'Raw/a.txt', line: 4 }, { rule: 'embedInCode', path: 'key.txt', line: 4 }],
+    resources: [{ rule: 'process', path: 'Assets', line: 4 }, { rule: 'copy', path: 'Raw/a#1.txt', line: 4 }, { rule: 'embedInCode', path: 'key.txt', line: 4 }],
     linkerSettings: [{ kind: 'linkedLibrary', name: 'sqlite3', line: 6, condition: { configuration: 'release' } },
       { kind: 'linkedFramework', name: 'Security', line: 6 }, { kind: 'unsafeFlags', line: 6 }],
   }]);

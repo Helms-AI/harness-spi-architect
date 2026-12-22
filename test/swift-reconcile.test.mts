@@ -136,6 +136,7 @@ const native: Readonly<Record<string, string>> = {
     + '])\n',
   'Sources/C-Base/public/base.h': 'int base(void);\n',
   'Sources/C-Base/base.c': '#include "public/base.h"\nint base(void) { return 1; }\n',
+  'Sources/C-Base/public/module.modulemap': 'module C_Base {\n  header "base.h"\n  export *\n}\n',
   'Sources/CLib/include/CLib.h': '#include <base.h>\nint lib(void);\n',
   'Sources/CLib/private/p.h': '#define P 1\n',
   'Sources/CLib/lib.c': '#include "CLib.h"\n#include "p.h"\n#include <stdio.h>\nint lib(void) { return base() + P; }\n',
@@ -152,8 +153,8 @@ const nativeBuild: SwiftBuildEvidence = {
   imports: [{ file: 'Sources/App-Lib/a.swift', modules: ['CLib'] }],
   includes: [
     { file: 'Sources/C-Base/base.c', headers: ['Sources/C-Base/public/base.h'], modules: [] },
-    { file: 'Sources/CLib/bridge.m', headers: ['Sources/CLib/include/CLib.h'], modules: ['C-Base'] },
-    { file: 'Sources/CLib/lib.c', headers: ['Sources/CLib/include/CLib.h', 'Sources/CLib/private/p.h'], modules: ['C-Base'] },
+    { file: 'Sources/CLib/bridge.m', headers: ['Sources/C-Base/public/module.modulemap', 'Sources/CLib/include/CLib.h'], modules: [] },
+    { file: 'Sources/CLib/lib.c', headers: ['Sources/C-Base/public/module.modulemap', 'Sources/CLib/include/CLib.h', 'Sources/CLib/private/p.h'], modules: [] },
   ],
   linker: [{ product: 'Kit', modules: ['App_Lib', 'CLib', 'C_Base'] }],
   staged: ['Native_App-Lib.bundle', 'libKit.a'],
@@ -192,6 +193,8 @@ test('C targets, linker settings, resources and conditions reconcile, and each d
   const [base, bridge, lib] = nativeBuild.includes;
   const [library, framework] = nativeBuild.settings;
   assert.ok(base && bridge && lib && library && framework);
+  // Without a custom map, the compiler reads the map SwiftPM generates for the target.
+  assert.deepEqual(reconcileSwift(scan, { ...nativeBuild, includes: [base, { ...bridge, modules: ['C-Base'] }, lib] }).findings, []);
   const cases: readonly [string, Partial<SwiftBuildEvidence>][] = [
     ['compiled', { compiled: nativeBuild.compiled.filter(file => !file.endsWith('lib.c')) }],
     ['compiled', { compiled: nativeBuild.compiled.slice(1) }],

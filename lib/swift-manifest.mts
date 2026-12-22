@@ -105,8 +105,8 @@ function localPath(expr: Expression | undefined): string | undefined {
 
 // Resources and header paths stay inside their target.
 function innerPath(expr: Expression | undefined): string | undefined {
-  const value = localPath(expr);
-  return value && !value.startsWith('/') && !value.split('/').includes('..') ? value : undefined;
+  const value = literal(expr);
+  return value && value.length <= 512 && !/[\x00-\x1f:\\]/u.test(value) && !value.startsWith('/') && !value.split('/').includes('..') ? value : undefined;
 }
 
 // Read .name or Type.name, such as .macOS or Platform.macOS.

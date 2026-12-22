@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { analyze, checkGovernance, type Analysis } from '../lib/analysis.mts';
-import { clangImports } from '../lib/clang-syntax.mts';
+import { clangImports, clangModule } from '../lib/clang-syntax.mts';
 import { dependencyGraph, isSnapshot } from '../studio/model.ts';
 
 type Files = Readonly<Record<string, string | Buffer>>;
@@ -75,6 +75,29 @@ test('a C-only package is a scan, and C files outside SwiftPM targets change not
   // Swift targets can hold headers that the build ignores.
   const header = analyze(project(t, { 'Package.swift': packageText('.target(name: "App")'), 'Sources/App/a.swift': '', 'Sources/App/a.h': '#include "gone.h"' }));
   assert.deepEqual(header.warnings, []);
+});
+
+test('a module map that keeps the target name passes, and any other map fails closed', t => {
+  const map = 'Sources/C-Base/public/module.modulemap';
+  const plain = analyze(project(t, { ...base, [map]: '/* note */ module C_Base [system] {\n  umbrella header "base.h" // main\n  export *\n  module * { export * }\n}\n' }));
+  assert.deepEqual(plain.warnings, []);
+  assert.equal(passes(plain), true);
+  assert.equal(plain.files.find(file => file.path === map)?.swiftTarget?.name, 'C-Base');
+  for (const [path, text] of [[map, 'module Renamed { header "base.h" }'], [map, 'module C_Base { header "base.h" }\nmodule Second { header "b.h" }'],
+    ['Sources/C-Base/module.modulemap', 'module C_Base { header "base.h" }']] as const) {
+    const report = analyze(project(t, { ...base, [path]: text }));
+    assert.match(report.warnings.join(), /module map/u, text);
+    assert.equal(passes(report), false);
+  }
+  for (const text of ['module A { umbrella "dir" }', 'module A { explicit module B { private header "b.h" } textual header "c.h" }', 'module A {}']) {
+    assert.equal(clangModule(text), 'A', text);
+  }
+  for (const text of ['', 'module', 'module A', 'module A {', 'module A { header }', 'module A { link "z" }', 'module A { link framework "Security" }',
+    'framework module A {}', 'extern module A "x.modulemap"', 'module A { requires objc }', 'module A { header "../../Other/x.h" }',
+    'module A { header "/etc/x.h" }', 'module A { export B }', 'module * {}', 'module A [system {}', 'module A { umbrella }', 'module A {} }',
+    'module A.B {}', 'module A { header "a.h" { size 1 } }', 'module A { explicit header "a.h" }', 'module A { /* open', 'module A { ' + 'module B { '.repeat(40)]) {
+    assert.equal(clangModule(text), undefined, text);
+  }
 });
 
 test('C forms that cannot be fully analyzed keep failing closed', t => {

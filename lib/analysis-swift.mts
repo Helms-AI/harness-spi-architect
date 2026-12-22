@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 import type { DependencyEdge, Reference } from './analysis-languages.mts';
 import { goPackagePath } from './analysis-go.mts';
 import type { ClangFile, Inventory, Source } from './analysis-scan.mts';
-import { clangImports, type ClangImport } from './clang-syntax.mts';
+import { clangImports, clangModule, type ClangImport } from './clang-syntax.mts';
 import { excludedPath } from './reviewed-source.mts';
 import { moduleName, parseSwiftManifest, type SwiftCondition, type SwiftDependency, type SwiftLinkerSetting, type SwiftManifest, type SwiftProduct,
   type SwiftResource, type SwiftTarget } from './swift-manifest.mts';
@@ -182,11 +182,14 @@ export class SwiftPackages {
       owner.destination = { kind: 'local', path: owner.info.path };
       const visible = posix.join(owner.info.path, owner.target.publicHeaders ?? 'include') + '/';
       for (const file of members) {
-        if (file.kind === 'moduleMap') this.#warnings.add('Custom module map in a C target limits module resolution');
-        else if (file.kind === 'assembly') this.#warnings.add('Unsupported assembly source in a C target limits analysis');
+        if (file.kind === 'assembly') this.#warnings.add('Unsupported assembly source in a C target limits analysis');
         else {
           const source = read(file);
           if (!source) { this.#warnings.add('Skipped, oversized or unreadable C source in a SwiftPM target limits analysis'); continue; }
+          // SwiftPM uses only a map in the public header directory. It must keep the target's module name.
+          if (file.kind === 'moduleMap' && (file.path !== visible + 'module.modulemap' || clangModule(source.text) !== moduleName(owner.target.name))) {
+            this.#warnings.add('Unsupported module map in a C target limits module resolution');
+          }
           this.#clang.push(source);
           this.#owners.set(file.path, owner);
           this.#headers.set(file.path, owner);

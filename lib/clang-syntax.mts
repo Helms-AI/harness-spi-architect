@@ -53,3 +53,39 @@ export function* clangImports(text: string, warnings: Set<string>): Generator<Cl
     else warnings.add('Unsupported C include syntax skipped');
   }
 }
+
+// Return the module name of a map that only lists the target's own headers. Any other map can
+// rename, split, link or re-export modules, so undefined means it was not fully understood.
+export function clangModule(text: string): string | undefined {
+  const plain = text.replace(/"[^"\n]*"|\/\/[^\n]*|\/\*[^]*?(?:\*\/|$)/gu, token => token.startsWith('"') || !/^\/(?:\/|\*[^]*\*\/$)/u.test(token) ? token : ' ');
+  const tokens = plain.match(/"[^"\n]*"|\w+|[^\s\w]/gu) ?? [];
+  let cursor = 0;
+  const take = (pattern: RegExp): string | undefined => {
+    const token = tokens[cursor];
+    if (token === undefined || !pattern.test(token)) return undefined;
+    cursor++;
+    return token;
+  };
+  // A header path stays inside the target.
+  const path = /^"(?!\/)(?!(?:.*\/)?\.\.(?:\/|"))[^"]+"$/u;
+  function member(depth: number): boolean {
+    if (take(/^export$/u)) return take(/^\*$/u) !== undefined;
+    if (take(/^umbrella$/u)) {
+      take(/^header$/u);
+      return take(path) !== undefined;
+    }
+    if (take(/^(?:private|textual|exclude|header)$/u)) return (tokens[cursor - 1] === 'header' || take(/^header$/u) !== undefined) && take(path) !== undefined;
+    take(/^explicit$/u);
+    return module(depth + 1) !== undefined;
+  }
+  function module(depth: number): string | undefined {
+    if (depth > 16 || !take(/^module$/u)) return undefined;
+    const name = take(depth ? /^(?:[A-Za-z_]\w*|\*)$/u : /^[A-Za-z_]\w*$/u);
+    while (take(/^\[$/u)) if (!take(/^\w+$/u) || !take(/^\]$/u)) return undefined;
+    if (!name || !take(/^\{$/u)) return undefined;
+    while (!take(/^\}$/u)) if (!member(depth)) return undefined;
+    return name;
+  }
+  const name = module(0);
+  return cursor === tokens.length ? name : undefined;
+}
