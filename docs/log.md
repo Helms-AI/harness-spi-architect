@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Marketplace publishing now installs the site packages before it runs the tests. See [local prerequisites](getting-started/maintenance.md#coverage-ratchet).
 - [Architect 0.8.0](getting-started/maintenance.md) — Analyze C, C++ and Objective-C files in Swift package targets, and report linker settings, resources and dependency conditions. Scans that find no source now exit 1.
 
 - Raised the [size limit for one C file](getting-started/analysis.md#know-the-coverage) in a Swift package target to 4 MiB.
