@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (2026-12-22)
+
+- Analyze C, C++, Objective-C and Objective-C++ files in Swift package targets. Governance rules apply to their includes. One such file can be up to 4 MiB. Mixed Swift and C targets, assembly, unsafe C flags and module maps that rename or split a module still fail governance.
+- Report SwiftPM products, linker settings, resources and dependency conditions in `swiftProducts`, `swiftSettings` and `swiftCondition`. Unsafe linker flags appear without their values.
+- Fail governance when a Swift target imports another target in the package without declaring it.
+- `analyze`, `map`, `assess`, `design` and `studio` now exit 1 when they find no source, and still print the report. `document` stops before it writes a file. Update scripts that expect exit 0 for an empty folder.
+
 ## 0.7.1 (2026-12-17)
 
 - Refresh dependencies with Harness SPI 0.16.1 (d94f3737e332).

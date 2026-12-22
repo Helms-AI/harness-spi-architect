@@ -1,10 +1,25 @@
 import type { SwiftToken } from './swift-syntax.mts';
 
+/** A literal `.when(...)` clause. Platform names use SwiftPM's lowercase spelling. */
+export interface SwiftCondition {
+  readonly platforms?: readonly string[];
+  readonly configuration?: string;
+  readonly traits?: readonly string[];
+}
+/** Unsafe flags are reported without their value, which can hold private paths. */
+export interface SwiftLinkerSetting {
+  readonly kind: 'linkedLibrary' | 'linkedFramework' | 'unsafeFlags';
+  readonly name?: string;
+  readonly line: number;
+  readonly condition?: SwiftCondition;
+}
+export interface SwiftResource { readonly rule: 'process' | 'copy' | 'embedInCode'; readonly path: string; readonly line: number }
 export interface SwiftDependency {
   readonly name: string;
   readonly line: number;
   readonly kind: 'target' | 'product' | 'byName';
   readonly package?: string;
+  readonly condition?: SwiftCondition;
 }
 export interface SwiftTarget {
   readonly name: string;
@@ -12,9 +27,15 @@ export interface SwiftTarget {
   readonly path?: string;
   readonly kind: string;
   readonly dependencies: readonly SwiftDependency[];
+  readonly linkerSettings?: readonly SwiftLinkerSetting[];
+  readonly resources?: readonly SwiftResource[];
+  /** Public header directory of a C target, relative to the target. */
+  readonly publicHeaders?: string;
+  /** Private header search paths of a C target, relative to the target. */
+  readonly headerPaths?: readonly string[];
 }
 export interface SwiftPackage { readonly name: string; readonly line: number; readonly path?: string }
-export interface SwiftProduct { readonly name: string; readonly targets: readonly string[] }
+export interface SwiftProduct { readonly name: string; readonly kind: 'library' | 'executable' | 'plugin'; readonly targets: readonly string[] }
 export interface SwiftManifest {
   readonly name?: string;
   readonly targets: readonly SwiftTarget[];
@@ -26,7 +47,13 @@ interface Group { readonly kind: 'group'; readonly value: string; readonly line:
 type Node = SwiftToken | Group;
 type Expression = readonly Node[];
 type Fields = ReadonlyMap<string, Expression>;
+interface Invocation { readonly kind: string; readonly line: number; readonly args: Group }
 interface Call { readonly kind: string; readonly line: number; readonly fields: Fields }
+
+/** The module name SwiftPM derives from a target name. */
+export function moduleName(name: string): string {
+  return name.replace(/[^\p{L}\p{N}_]/gu, '_').replace(/^[0-9]/u, '_');
+}
 
 function symbol(node: Node | undefined, value: string): boolean {
   return node?.kind === 'symbol' && node.value === value;
@@ -76,6 +103,18 @@ function localPath(expr: Expression | undefined): string | undefined {
   return value !== undefined && value.length <= 512 && !/[\x00-\x1f:#?\\]/u.test(value) ? value : undefined;
 }
 
+// Resources and header paths stay inside their target.
+function innerPath(expr: Expression | undefined): string | undefined {
+  const value = literal(expr);
+  return value && value.length <= 512 && !/[\x00-\x1f:\\]/u.test(value) && !value.startsWith('/') && !value.split('/').includes('..') ? value : undefined;
+}
+
+// Read .name or Type.name, such as .macOS or Platform.macOS.
+function member(expr: Expression | undefined): string | undefined {
+  const name = expr?.at(-1);
+  return expr && expr.length <= 3 && name?.kind === 'identifier' && symbol(expr.at(-2), '.') ? name.value : undefined;
+}
+
 // Keep only repository identities. Neither credentials nor query data belong
 // in a dependency report. Local paths are lookup keys for the inventory only.
 function packageName(path: string | undefined, url: string | undefined): string | undefined {
@@ -102,7 +141,7 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     return result;
   }
 
-  function call(expr: Expression, qualifier: string, kinds: readonly string[]): Call | undefined {
+  function invocation(expr: Expression, qualifier: string, kinds: readonly string[]): Invocation | undefined {
     const args = expr.at(-1);
     const method = expr.at(-2);
     const prefix = expr.slice(0, -3).map(item => item.kind === 'identifier' || symbol(item, '.') ? item.value : '?').join('');
@@ -110,7 +149,12 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
       || !symbol(expr.at(-3), '.') || (prefix && prefix !== qualifier && prefix !== 'PackageDescription.' + qualifier)) {
       return unsupported('declaration');
     }
-    return { kind: method.value, line: method.line, fields: fields(args, method.value === 'package') };
+    return { kind: method.value, line: method.line, args };
+  }
+
+  function call(expr: Expression, qualifier: string, kinds: readonly string[]): Call | undefined {
+    const found = invocation(expr, qualifier, kinds);
+    return found && { kind: found.kind, line: found.line, fields: fields(found.args, found.kind === 'package') };
   }
 
   function list<T>(expr: Expression | undefined, decode: (item: Expression) => T | undefined): T[] {
@@ -128,6 +172,51 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     return values;
   }
 
+  function condition(expr: Expression | undefined, qualifier: string): SwiftCondition | undefined {
+    if (!expr || (expr.length === 1 && expr[0]?.kind === 'identifier' && expr[0].value === 'nil')) return undefined;
+    const when = call(expr, qualifier, ['when'])?.fields;
+    if (!when) return undefined;
+    if (!when.size || [...when.keys()].some(key => !['platforms', 'configuration', 'traits'].includes(key))) return unsupported('condition');
+    const platforms = list(when.get('platforms'), item => {
+      const name = member(item);
+      if (name) return name.toLowerCase();
+      const custom = invocation(item, 'Platform', ['custom']);
+      return custom && (identity(literal(custom.args.items)) ?? unsupported('condition'));
+    });
+    const configuration = member(when.get('configuration'));
+    if (when.has('configuration') && !configuration) unsupported('condition');
+    const traits = list(when.get('traits'), item => identity(literal(item)) ?? unsupported('condition'));
+    return { ...(platforms.length ? { platforms } : {}), ...(configuration ? { configuration } : {}), ...(traits.length ? { traits } : {}) };
+  }
+
+  function linkerSetting(item: Expression): SwiftLinkerSetting | undefined {
+    const entry = invocation(item, 'LinkerSetting', ['linkedLibrary', 'linkedFramework', 'unsafeFlags']);
+    if (!entry) return undefined;
+    const [value, when] = argumentsOf(entry.args);
+    const active = condition(when, 'BuildSettingCondition');
+    const site = { line: entry.line, ...(active ? { condition: active } : {}) };
+    if (entry.kind === 'unsafeFlags') return { kind: 'unsafeFlags', ...site };
+    const name = identity(literal(value));
+    return name ? { kind: entry.kind === 'linkedLibrary' ? 'linkedLibrary' : 'linkedFramework', name, ...site } : unsupported('linker setting');
+  }
+
+  function resource(item: Expression): SwiftResource | undefined {
+    const entry = invocation(item, 'Resource', ['process', 'copy', 'embedInCode']);
+    if (!entry) return undefined;
+    const [value] = argumentsOf(entry.args);
+    const path = innerPath(value);
+    const rule = entry.kind === 'process' || entry.kind === 'copy' ? entry.kind : 'embedInCode';
+    return path ? { rule, path, line: entry.line } : unsupported('resource');
+  }
+
+  // Defines cannot hide an include because every branch is scanned. Unsafe flags can add search paths.
+  function headerPath(item: Expression): string | undefined {
+    const entry = invocation(item, 'CSetting', ['headerSearchPath', 'define', 'unsafeFlags', 'enableWarning', 'disableWarning', 'treatAllWarnings', 'treatWarning']);
+    if (!entry || entry.kind !== 'headerSearchPath') return entry?.kind === 'unsafeFlags' ? unsupported('C build setting') : undefined;
+    const [value] = argumentsOf(entry.args);
+    return innerPath(value) ?? unsupported('header search path');
+  }
+
   function dependency(item: Expression, plugin = false): SwiftDependency | undefined {
     const first = item[0];
     if (!plugin && first?.kind === 'string') {
@@ -142,8 +231,10 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     const pkg = identity(literal(fields.get('package')));
     if (!name || (fields.has('package') && (!pkg || (kind !== 'plugin' && kind !== 'product')))) return unsupported('dependency');
     if (fields.has('moduleAliases')) unsupported('module alias');
-    if (pkg) return { name, line, kind: 'product', package: pkg };
-    return { name, line, kind: kind === 'plugin' || kind === 'target' ? 'target' : kind === 'product' ? 'product' : 'byName' };
+    const active = condition(fields.get('condition'), 'TargetDependencyCondition');
+    const when = active ? { condition: active } : {};
+    if (pkg) return { name, line, kind: 'product', package: pkg, ...when };
+    return { name, line, kind: kind === 'plugin' || kind === 'target' ? 'target' : kind === 'product' ? 'product' : 'byName', ...when };
   }
 
   function target(item: Expression): SwiftTarget | undefined {
@@ -156,7 +247,16 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     if (fields.has('exclude') || fields.has('sources')) unsupported('source selection');
     if (kind === 'binaryTarget' || kind === 'systemLibrary') unsupported('non-source target');
     const dependencies = [...list(fields.get('dependencies'), dependency), ...list(fields.get('plugins'), expr => dependency(expr, true))];
-    return { name, line, kind, dependencies, ...(path !== undefined ? { path } : {}) };
+    const linkerSettings = list(fields.get('linkerSettings'), linkerSetting);
+    const resources = list(fields.get('resources'), resource);
+    const headerPaths = [...list(fields.get('cSettings'), headerPath), ...list(fields.get('cxxSettings'), headerPath)];
+    const publicHeaders = innerPath(fields.get('publicHeadersPath'));
+    if (fields.has('publicHeadersPath') && !publicHeaders) unsupported('public header path');
+    return {
+      name, line, kind, dependencies, ...(path !== undefined ? { path } : {}),
+      ...(linkerSettings.length ? { linkerSettings } : {}), ...(resources.length ? { resources } : {}),
+      ...(publicHeaders ? { publicHeaders } : {}), ...(headerPaths.length ? { headerPaths } : {}),
+    };
   }
 
   function packageDependency(item: Expression): SwiftPackage | undefined {
@@ -177,7 +277,8 @@ export function parseSwiftManifest(tokens: readonly SwiftToken[], warnings: Set<
     if (!entry) return undefined;
     const name = identity(literal(entry.fields.get('name')));
     const targets = list(entry.fields.get('targets'), expr => identity(literal(expr)) ?? unsupported('product target'));
-    return name && targets.length ? { name, targets } : unsupported('product');
+    const kind = entry.kind === 'executable' || entry.kind === 'plugin' ? entry.kind : 'library';
+    return name && targets.length ? { name, kind, targets } : unsupported('product');
   }
 
   const top = grouped(tokens);

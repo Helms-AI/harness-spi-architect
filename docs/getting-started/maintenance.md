@@ -6,8 +6,8 @@ status: stable
 tags: [harness-spi-architect, maintenance]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-17T21:45:00Z"
-stale_after: "2027-06-17T21:45:00Z"
+  at: "2026-12-22T15:24:00Z"
+stale_after: "2027-06-22T13:20:00Z"
 ---
 
 ## Automated dependency updates
@@ -46,6 +46,33 @@ The report combines Node V8 profiles mapped to executable syntax with the site's
 - Production changes must raise each metric below 95% by the smaller of 0.5 percentage points and ten units divided by its current total. At or above 95%, the metric must hold steady or improve. Other changes also cannot lower coverage.
 - The first CI run can initialize a missing baseline. Subsequent runs reject changes to the committed thresholds. A separate main-only job commits improved counts after the plugin job succeeds. It skips stale revisions and unchanged values and never force-pushes. Refresh your local main before starting another branch.
 
+## Compare Swift analysis with a real build
+
+Run this check on macOS with Xcode and Swift 6 before a release that changes Swift analysis.
+
+```sh
+node test/qualify-swift.mts --root path/to/package
+```
+
+**The check runs the package manifest and compiler.** It uses a temporary copy with an empty home directory and removes the copy afterwards. `analyze` and the MCP tools never do this. Use it only on packages you trust.
+
+The check exits with status 1 when the scan is incomplete or any row below disagrees. A missing build record is a failure.
+
+| Rule | Comparison |
+| --- | --- |
+| `products` | Declared products against the products SwiftPM resolves. |
+| `compiled` | Scanned Swift and C-family sources in targets against the files passed to the compiler, including tests. |
+| `imports` | Every import the compiler reports for a file must be in the scan. Scanned imports from inactive branches appear in `inactive`. For a C source, every package header and module the compiler reads must belong to a target the scan can reach. |
+| `linker` | Targets reachable from each product against the modules in its linker file list. A dependency whose condition is active must be linked. |
+| `settings` | Linked libraries and frameworks, with their conditions, against the evaluated manifest. Any unsafe flag or custom define fails, because the scan does not cover it. |
+| `resources` | Declared resource rules and paths against the evaluated manifest. |
+| `conditions` | Conditional target dependencies against the evaluated manifest. |
+| `staged` | Expected executables, libraries and one bundle for each target with resources against the build output directory. |
+
+SwiftPM leaves out a target when only an inactive condition leads to it. The check evaluates platform and configuration conditions for a macOS debug build. It cannot evaluate traits, so a target behind a trait may be present or absent. The report names absent targets in `skipped`. A target may be absent as a whole, never in part.
+
+The check supports one root package without external or local package dependencies. The temporary copy uses SwiftPM's default sandbox and does not block network access. The check covers the SwiftPM build directory only. It does not compare a release archive or resource contents. It reads the build layout of Swift 6.4. A different layout fails instead of passing. The test suite skips the real build on other platforms.
+
 ## Check staged changes with Plugin Forge
 
 Run `npm run hooks:install` once per checkout. When you stage version files or Forge metadata, `node scripts/check-lifecycle.mts` checks the Git index before the existing documentation checks. Stage related changes together and rerun the command after correcting a mismatch.
@@ -78,7 +105,7 @@ npm --prefix site test
 
 `runtime.lock.json` records the upstream revision, release, file digests and executable flags. The pinning command marks only the nested npm package as non-publishable before hashing. This prevents the marketplace release job from stamping its version onto Harness SPI. Runtime implementation files are copied verbatim. Review the upstream changes and use an immutable 40-character commit from a trusted local checkout.
 
-Architect 0.7.0 pins the runtime and catalog together at Harness SPI 0.16.1 (`d94f3737e3327e0ff953f84e1d7d6852b9695087`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes five files from that revision as a unit.
+Architect 0.8.0 pins the runtime and catalog together at Harness SPI 0.16.1 (`d94f3737e3327e0ff953f84e1d7d6852b9695087`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes five files from that revision as a unit.
 
 - `catalog/src/contracts.mts` defines the contract revisions.
 - `catalog/src/tck.mts` contains the matching conformance suites.
