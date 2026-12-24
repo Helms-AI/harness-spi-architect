@@ -587,6 +587,401 @@ export interface HelmsAiHarnessLifecycleV1
 
 export type HelmsAiHarnessLifecycleV1ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_HARNESS' | 'UNSUPPORTED_OP' | 'DENIED';
 
+// === agent-trial@0.1 (v0.1.0) ===
+
+export interface AgentTrialChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialGuard {
+  readonly measure: AgentTrialGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrial {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialChange;
+  readonly measure: AgentTrialMeasure;
+  readonly guard: AgentTrialGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface TrialCaseResult {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface TrialConclusion {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface ChangeUseReportWith {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface ChangeUseReportWithout {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface ChangeUseReport {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly with: ChangeUseReportWith;
+  readonly without: ChangeUseReportWithout;
+  readonly gain: number | null;
+  readonly trialGain: number;
+  readonly health: 'too-few' | 'holding' | 'weaker' | 'gone';
+}
+
+export interface AgentTrialV01ListParams {
+  readonly state?: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly limit?: number;
+  readonly cursor?: string;
+}
+
+export interface AgentTrialV01ListResultTrialsItem {
+  readonly trialId: string;
+  readonly title: string;
+  readonly subject: string;
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly recorded: number;
+  readonly planned: number;
+}
+
+export interface AgentTrialV01ListResult {
+  readonly trials: AgentTrialV01ListResultTrialsItem[];
+  readonly nextCursor: string | null;
+}
+
+export interface AgentTrialV01ReadParams {
+  readonly trialId: string;
+}
+
+export interface AgentTrialV01ReadResultTrialChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ReadResultTrialMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ReadResultTrialGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ReadResultTrialGuard {
+  readonly measure: AgentTrialV01ReadResultTrialGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ReadResultTrial {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ReadResultTrialChange;
+  readonly measure: AgentTrialV01ReadResultTrialMeasure;
+  readonly guard: AgentTrialV01ReadResultTrialGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface AgentTrialV01ReadResultResultsItem {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface AgentTrialV01ReadResultConclusion {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface AgentTrialV01ReadResult {
+  readonly trial: AgentTrialV01ReadResultTrial;
+  readonly results: AgentTrialV01ReadResultResultsItem[];
+  readonly conclusion: AgentTrialV01ReadResultConclusion | null;
+}
+
+export interface AgentTrialV01ProposeParamsChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ProposeParamsMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeParamsGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeParamsGuard {
+  readonly measure: AgentTrialV01ProposeParamsGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ProposeParams {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ProposeParamsChange;
+  readonly measure: AgentTrialV01ProposeParamsMeasure;
+  readonly guard: AgentTrialV01ProposeParamsGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+}
+
+export interface AgentTrialV01ProposeResultChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ProposeResultMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeResultGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeResultGuard {
+  readonly measure: AgentTrialV01ProposeResultGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ProposeResult {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ProposeResultChange;
+  readonly measure: AgentTrialV01ProposeResultMeasure;
+  readonly guard: AgentTrialV01ProposeResultGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface AgentTrialV01RecordParamsResultsItem {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface AgentTrialV01RecordParams {
+  readonly trialId: string;
+  readonly results: AgentTrialV01RecordParamsResultsItem[];
+}
+
+export interface AgentTrialV01RecordResult {
+  readonly trialId: string;
+  readonly recorded: number;
+  readonly remaining: number;
+}
+
+export interface AgentTrialV01ConcludeParams {
+  readonly trialId: string;
+}
+
+export interface AgentTrialV01ConcludeResult {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface AgentTrialV01ObserveParamsObservation {
+  readonly caseId: string;
+  /** False when this case ran without the change for comparison. */
+  readonly applied: boolean;
+  readonly value: number;
+  readonly at: string;
+}
+
+export interface AgentTrialV01ObserveParams {
+  readonly trialId: string;
+  readonly observation: AgentTrialV01ObserveParamsObservation;
+}
+
+export interface AgentTrialV01ObserveResult {
+  readonly trialId: string;
+  readonly observations: number;
+}
+
+export interface AgentTrialV01ReportParams {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface AgentTrialV01ReportResultWith {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface AgentTrialV01ReportResultWithout {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface AgentTrialV01ReportResult {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly with: AgentTrialV01ReportResultWith;
+  readonly without: AgentTrialV01ReportResultWithout;
+  readonly gain: number | null;
+  readonly trialGain: number;
+  readonly health: 'too-few' | 'holding' | 'weaker' | 'gone';
+}
+
+export interface AgentTrialV01
+  extends SpiContractDef<
+    'agent-trial@0.1',
+    'singleton',
+    {
+      list: SpiOperationDef<AgentTrialV01ListParams, AgentTrialV01ListResult>;
+      read: SpiOperationDef<AgentTrialV01ReadParams, AgentTrialV01ReadResult>;
+      propose: SpiOperationDef<AgentTrialV01ProposeParams, AgentTrialV01ProposeResult>;
+      record: SpiOperationDef<AgentTrialV01RecordParams, AgentTrialV01RecordResult>;
+      conclude: SpiOperationDef<AgentTrialV01ConcludeParams, AgentTrialV01ConcludeResult>;
+      observe: SpiOperationDef<AgentTrialV01ObserveParams, AgentTrialV01ObserveResult>;
+      report: SpiOperationDef<AgentTrialV01ReportParams, AgentTrialV01ReportResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type AgentTrialV01ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_TRIAL' | 'CONFLICT' | 'INCOMPLETE' | 'NOT_PROVEN' | 'PERMISSION_DENIED' | 'UNSUPPORTED_OP' | 'UNAVAILABLE';
+
 // === harness-discovery@1 (v1.0.0) ===
 
 /** Detected AI coding harness inventory record. */
@@ -1736,6 +2131,7 @@ export interface GeneratedSpiContractRegistry {
   'plugin-lifecycle@0.2': PluginLifecycleV02;
   '@helms-ai/harness-auth@1': HelmsAiHarnessAuthV1;
   '@helms-ai/harness-lifecycle@1': HelmsAiHarnessLifecycleV1;
+  'agent-trial@0.1': AgentTrialV01;
   'harness-discovery@1': HarnessDiscoveryV1;
   'policy-guard@1': PolicyGuardV1;
   'harness-catalog@1': HarnessCatalogV1;

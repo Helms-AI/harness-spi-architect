@@ -1,3 +1,4 @@
+import { agentTrialSuite } from './agent-trial.mts';
 import { marketplaceRepositorySuite, marketplaceReleaseSuite } from './marketplace-read.mts';
 import { harnessAuthSuite } from './harness-auth.mts';
 import { harnessLifecycleSuite } from './harness-lifecycle.mts';
@@ -19,6 +20,7 @@ export const TCK_SUITES: Record<string, TckSuite> = {
   "plugin-lifecycle@0.2": lifecycleSuite,
   '@helms-ai/harness-auth@1': harnessAuthSuite,
   '@helms-ai/harness-lifecycle@1': harnessLifecycleSuite,
+  'agent-trial@0.1': agentTrialSuite,
   'harness-discovery@1': {
     spiVersion: '0.2',
     contract: 'harness-discovery@1',

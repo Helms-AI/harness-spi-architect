@@ -1,7 +1,7 @@
 {
   "source": "harness-spi",
-  "commit": "9902448bc9fc25e9e0a09847b2c346f5fe8f3b93",
-  "version": "0.17.0",
+  "commit": "1b32463922144f61d4ba287e52e89e90c4143e6d",
+  "version": "0.18.0",
   "files": [
     {
       "path": "LICENSE",
@@ -10,12 +10,12 @@
     },
     {
       "path": "assets/studio.html",
-      "sha256": "3128faa54e31132683304dac451990b58b3898384ac043c3b227240524061aa3",
+      "sha256": "348c6035cafd27f2915fdb21c8de369fedd2316e95c4836491b916e0bdebf67a",
       "executable": false
     },
     {
       "path": "catalog/src/contracts.mts",
-      "sha256": "5a0908ae8687d0834dde6f5856c659e88205041833f64a4e1b456e260c50fe12",
+      "sha256": "3d33afc0ee5f75ff941f9dda33c0c30a40aa6faf27f027bcaf71ce6094ae4712",
       "executable": false
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "path": "catalog/src/tck.mts",
-      "sha256": "ee8f0b15e7c3e766432349ad2e880f012d963318b4a12de14b7ee5d73730a09f",
+      "sha256": "3f195a4636e9e72a5127e3fd69a269ad07de5fc2c3f275c323057e27d9eebc28",
       "executable": false
     },
     {
@@ -170,7 +170,7 @@
     },
     {
       "path": "lib/generated-contracts.mts",
-      "sha256": "7c8164e715ceef22d37330b0889f2a2f5dde191ddf9ca544c177edfaec5b3706",
+      "sha256": "777589c6a210e071e21e52dc28d7e2e9e18929fe0cca78b930f07264e8cfc330",
       "executable": false
     },
     {
@@ -215,7 +215,7 @@
     },
     {
       "path": "lib/paths.mts",
-      "sha256": "00ee46796af63a5f9f16e0d76720ebddf528cd6fba27c753ac5498a10ca683c4",
+      "sha256": "25839bc1001b987bea9ec8a487491e934e202f2d71fbc3d69ca2dcfe39f1d3a1",
       "executable": false
     },
     {
@@ -300,12 +300,12 @@
     },
     {
       "path": "package.json",
-      "sha256": "b5611b404e580bbf091c2b0030259e6eed7e546dc3ff6920300e13d60a26afa6",
+      "sha256": "7611fac7a1be9b4e3bbe9abba9243bf7806090691d1e61ed2da3aa2a2acf9311",
       "executable": false
     },
     {
       "path": "plugin.json",
-      "sha256": "6c576b21b5d89486d7ed7c338f56c205e0bc627b9de0d4e07ea53e6f00d30fd3",
+      "sha256": "f2ca99313d881702241bf75f162a41ae7be1ef9438d8758663f621945aaa295a",
       "executable": false
     },
     {
