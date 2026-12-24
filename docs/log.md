@@ -2,6 +2,8 @@
 
 ## 2026-12-24
 
+- [Architect 0.8.2](getting-started/maintenance.md) — Refresh dependencies with Harness SPI 0.18.0 (1b3246392214).
+
 - [Architect 0.8.1](getting-started/maintenance.md) — Refresh dependencies with Harness SPI 0.17.0 (9902448bc9fc).
 
 ## 2026-12-22
