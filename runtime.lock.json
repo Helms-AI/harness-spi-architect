@@ -19,6 +19,16 @@
       "executable": false
     },
     {
+      "path": "catalog/src/harness-auth.mts",
+      "sha256": "ab884eaa25a4f3a7c69f15ce23ff1485a0f12eaf9544b5e0028e39579ed9c92a",
+      "executable": false
+    },
+    {
+      "path": "catalog/src/harness-lifecycle.mts",
+      "sha256": "219464bdf4745bfa5814525326cecf3ad62d46c6f8be338286017c49984bb7e0",
+      "executable": false
+    },
+    {
       "path": "catalog/src/kernel-tck.mts",
       "sha256": "bce8060a73ddac717a0c880f63919506a695c6108385a2b98d9358b0ff10153d",
       "executable": false
