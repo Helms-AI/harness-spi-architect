@@ -6,8 +6,8 @@ status: stable
 tags: [harness-spi-architect, maintenance]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-22T15:24:00Z"
-stale_after: "2027-06-22T13:20:00Z"
+  at: "2026-12-24T10:15:00Z"
+stale_after: "2027-06-24T10:15:00Z"
 ---
 
 ## Automated dependency updates
@@ -38,7 +38,7 @@ Run strict validation at the checkout root and on the staged plugin. This reposi
 
 Run `npm run coverage` from the repository root after installing both sets of dependencies. `npm run verify` and the CI plugin job run this same gate. Keep `origin/main` up to date or set `COVERAGE_BASE` to a local Git ref. The comparison includes tracked edits and new, unignored source files since the merge base.
 
-Use Node 24, Git, Python 3, Go and Swift 6. The test runner fetches a fixed Harness SPI test revision from GitHub into a temporary directory. For an offline run, set `ARCHITECT_SPI_GIT` to a local Harness SPI Git repository containing that revision. The suite runs against a copy of the bundled runtime, checks source bytes before combining profiles and never builds a package from the workspace being analyzed.
+Use Node 24, Git, Python 3, Go and Swift 6. The test runner fetches the Harness SPI revision pinned in `runtime.lock.json` from GitHub into a temporary directory. For an offline run, set `ARCHITECT_SPI_GIT` to a local Harness SPI Git repository containing that revision. The suite runs against a copy of the bundled runtime, checks source bytes before combining profiles and never builds a package from the workspace being analyzed.
 
 The report combines Node V8 profiles mapped to executable syntax with the site's Vitest report. It inventories the plugin, embedded runtime, Studio, examples, site sources and maintenance scripts, including unexecuted files. See `coverage/ratchet.json` for exact counters, changed paths and failures, and `coverage/coverage-final.json` for file details. The separate site thresholds still apply.
 
@@ -105,7 +105,7 @@ npm --prefix site test
 
 `runtime.lock.json` records the upstream revision, release, file digests and executable flags. The pinning command marks only the nested npm package as non-publishable before hashing. This prevents the marketplace release job from stamping its version onto Harness SPI. Runtime implementation files are copied verbatim. Review the upstream changes and use an immutable 40-character commit from a trusted local checkout.
 
-Architect 0.8.0 pins the runtime and catalog together at Harness SPI 0.16.1 (`d94f3737e3327e0ff953f84e1d7d6852b9695087`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes five files from that revision as a unit.
+Architect 0.8.1 pins the runtime and catalog together at Harness SPI 0.17.0 (`9902448bc9fc25e9e0a09847b2c346f5fe8f3b93`). Use `--catalog-commit` only for a separate, compatible catalog revision. The pin tool takes seven files from that revision as a unit.
 
 - `catalog/src/contracts.mts` defines the contract revisions.
 - `catalog/src/tck.mts` contains the matching conformance suites.

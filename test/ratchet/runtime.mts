@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import pin from '../../runtime.lock.json' with { type: 'json' };
 
 // Test inputs only. The executable runtime always comes from this checkout.
-const revision = 'd94f3737e3327e0ff953f84e1d7d6852b9695087';
+// Use the pinned revision so the tests always match the bundled runtime.
+const revision = pin.commit;
 const tests = `cli-boundaries codegen-polyglot codegen-swift-bridge codegen-swift-target http-cli-mcp lifecycle
 marketplace-read mcp-actions mcp-cli-uri-enforcement mcp-server-codegen mcp-worker-compare-sync provider-ergonomics
 artifact-validation codegen-shapes container contracts-lifecycle driver-failures events evolution kernel-edges
@@ -12,7 +14,7 @@ lifecycle-deep-diff lite-resolution multi-catalog-and-lockfile provider-io regis
 registry-diagnostics registry-replies search-plans semver-option-c singleton-binding tck-diagnostics
 typescript-client-extensibility worker-lifecycle symlink-entrypoint messaging typed-codegen-and-parallel-pipeline
 codegen-phase1 perf-pool-cache-hybrid wakeup exchange-tck range-samples inbox-reader tck-lockfile-studio
-wave1-contracts`
+wave1-contracts workshop-contracts`
   .split(/\s+/)
   .map((name) => 'test/' + name + '.test.mts');
 const support = [
@@ -21,6 +23,7 @@ const support = [
   'catalog/src/patterns.mts',
   'catalog/src/schemas.mts',
   'catalog/src/templates.mts',
+  'contracts',
   'examples',
   'scripts/generate-contracts.mts',
   'studio/schema-sample.ts',
