@@ -14,6 +14,7 @@ const lock = join(root, 'runtime.lock.json');
 const catalogPaths: readonly string[] = [
   'catalog/src/contracts.mts', 'catalog/src/tck.mts', 'lib/generated-contracts.mts',
   'catalog/src/lifecycle.mts', 'catalog/src/marketplace-read.mts',
+  'catalog/src/harness-auth.mts', 'catalog/src/harness-lifecycle.mts',
 ];
 const paths = [
   'LICENSE', 'package.json', 'plugin.json', 'lib', 'server/handler.mts', 'server/node-server.mts',

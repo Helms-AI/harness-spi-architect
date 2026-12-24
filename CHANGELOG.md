@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 (2026-12-24)
+
+- Refresh dependencies with Harness SPI 0.17.0 (9902448bc9fc).
+
 ## 0.8.0 (2026-12-22)
 
 - Analyze C, C++, Objective-C and Objective-C++ files in Swift package targets. Governance rules apply to their includes. One such file can be up to 4 MiB. Mixed Swift and C targets, assembly, unsafe C flags and module maps that rename or split a module still fail governance.

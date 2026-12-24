@@ -866,6 +866,13 @@ export interface TckAssertion {
   readonly maximum?: number;
 }
 
+export interface TckFixtureError {
+  readonly code: SpiErrorCode | (string & {});
+  readonly message: string;
+  readonly retryable?: boolean;
+  readonly detail?: unknown;
+}
+
 export interface TckFixture {
   readonly id: string;
   readonly title?: string;
@@ -874,7 +881,7 @@ export interface TckFixture {
   readonly params: Record<string, unknown>;
   readonly expectOk?: boolean;
   readonly result?: unknown;
-  readonly error?: SpiError;
+  readonly error?: TckFixtureError;
   readonly tags?: readonly string[];
 }
 
