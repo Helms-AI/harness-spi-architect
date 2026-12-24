@@ -1,4 +1,6 @@
 import { marketplaceRepositorySuite, marketplaceReleaseSuite } from './marketplace-read.mts';
+import { harnessAuthSuite } from './harness-auth.mts';
+import { harnessLifecycleSuite } from './harness-lifecycle.mts';
 import { lifecycleSuite } from "./lifecycle.mts";
 import { wakeupSuite } from "./wakeup.mts";
 // Data-driven Technology Compatibility Kit (TCK) conformance suites for all 6 standard contracts.
@@ -15,6 +17,8 @@ export const TCK_SUITES: Record<string, TckSuite> = {
   'marketplace-release@0.1': marketplaceReleaseSuite,
   "session-wakeup@1": wakeupSuite,
   "plugin-lifecycle@0.2": lifecycleSuite,
+  '@helms-ai/harness-auth@1': harnessAuthSuite,
+  '@helms-ai/harness-lifecycle@1': harnessLifecycleSuite,
   'harness-discovery@1': {
     spiVersion: '0.2',
     contract: 'harness-discovery@1',

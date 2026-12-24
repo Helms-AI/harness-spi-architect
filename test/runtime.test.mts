@@ -24,6 +24,29 @@ function pinDirectory(t: TestContext, name: 'catalog' | 'integrity'): string {
   return dir;
 }
 
+test('the bundled runtime reports its release version when package metadata is incomplete or unreadable', () => {
+  const pkg: { readonly version: string } = JSON.parse(readFileSync(join(root, 'runtime/package.json'), 'utf8'));
+  for (const metadata of ['{}', '{']) {
+    const version = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `import fs from 'node:fs';
+         import { resolve } from 'node:path';
+         const read = fs.readFileSync;
+         fs.readFileSync = (file, ...args) =>
+           file === resolve('runtime/package.json') ? process.argv[1] : read(file, ...args);
+         const { PACKAGE_VERSION } = await import('./runtime/lib/paths.mts');
+         process.stdout.write(PACKAGE_VERSION);`,
+        metadata,
+      ],
+      { cwd: root, encoding: 'utf8' }
+    );
+    assert.equal(version, pkg.version, metadata);
+  }
+});
+
 test('the complete bundled Harness SPI file set matches the SHA-256 lock offline', () => {
   const output = execFileSync(process.execPath, [script, '--check'], { cwd: root, encoding: 'utf8' });
   assert.match(output, /Verified harness-spi .+ \([0-9a-f]{40}\), \d+ files/);

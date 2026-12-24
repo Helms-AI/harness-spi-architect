@@ -415,6 +415,178 @@ export interface PluginLifecycleV02
 
 export type PluginLifecycleV02ErrorCode = 'INVALID_PARAMS' | 'UNSUPPORTED_OP' | 'STALE_PLAN' | 'CONFLICT';
 
+// === @helms-ai/harness-auth@1 (v1.0.0) ===
+
+export type HarnessAuthMethod = 'oauth' | 'device-flow' | 'api-key' | 'adc' | 'multi-provider' | 'app-managed' | 'local-no-auth';
+export const HARNESSAUTHMETHOD_VALUES: readonly HarnessAuthMethod[] = ['oauth', 'device-flow', 'api-key', 'adc', 'multi-provider', 'app-managed', 'local-no-auth'];
+
+export type HarnessAuthState = 'signed-out' | 'signing-in' | 'awaiting-external-sign-in' | 'signed-in' | 'expiring-soon' | 'expired' | 'refreshing' | 'external-app-managed' | 'no-auth-required' | 'daemon-offline' | 'unavailable' | 'error';
+export const HARNESSAUTHSTATE_VALUES: readonly HarnessAuthState[] = ['signed-out', 'signing-in', 'awaiting-external-sign-in', 'signed-in', 'expiring-soon', 'expired', 'refreshing', 'external-app-managed', 'no-auth-required', 'daemon-offline', 'unavailable', 'error'];
+
+export interface HarnessTokenLifecycle {
+  readonly expiresAt?: string;
+  readonly refreshable: boolean;
+  readonly lastRefreshedAt?: string;
+  readonly expirySource: 'verified' | 'estimated' | 'none';
+}
+
+export interface HarnessAuthCapabilities {
+  readonly supportedMethods: HarnessAuthMethod[];
+  readonly allowsSimultaneousAuthMethods: boolean;
+  readonly supportsRefreshToken: boolean;
+  readonly supportsAutoRefresh: boolean;
+  readonly supportsMultiProfile: boolean;
+  readonly supportsLogout: boolean;
+  readonly supportsExpiryInspection: boolean;
+}
+
+export interface HarnessAuthSnapshot {
+  readonly harnessId: string;
+  readonly activeMethod?: HarnessAuthMethod;
+  readonly state: HarnessAuthState;
+  readonly email?: string;
+  readonly displayName?: string;
+  readonly workspace?: string;
+  readonly plan?: string;
+  readonly profileId?: string;
+  readonly tokenLifecycle: HarnessTokenLifecycle;
+  readonly capabilities: HarnessAuthCapabilities;
+  readonly subAccounts: Record<string, unknown>[];
+  readonly detailMessage?: string;
+  readonly checkedAt: string;
+}
+
+export interface HelmsAiHarnessAuthV1CapabilitiesParams {
+  readonly harnessId: string;
+}
+
+export interface HelmsAiHarnessAuthV1StatusParams {
+  readonly harnessId: string;
+  readonly profileId?: string;
+}
+
+export interface HelmsAiHarnessAuthV1SignInParams {
+  readonly harnessId: string;
+  readonly profileId?: string;
+  readonly method?: HarnessAuthMethod;
+}
+
+export interface HelmsAiHarnessAuthV1SignInResult {
+  readonly ok: boolean;
+  readonly snapshot: HarnessAuthSnapshot;
+  readonly outputLog: string;
+  readonly failureReason?: string;
+  readonly verified: boolean;
+}
+
+export interface HelmsAiHarnessAuthV1RefreshParams {
+  readonly harnessId: string;
+  readonly profileId?: string;
+}
+
+export interface HelmsAiHarnessAuthV1RefreshResult {
+  readonly outcome: 'refreshed' | 'already-fresh' | 'reauth-required' | 'unsupported';
+  readonly snapshot?: HarnessAuthSnapshot;
+  readonly reason?: string;
+}
+
+export interface HelmsAiHarnessAuthV1SignOutParams {
+  readonly harnessId: string;
+  readonly profileId?: string;
+}
+
+export interface HelmsAiHarnessAuthV1SignOutResult {
+  readonly ok: boolean;
+  readonly snapshot: HarnessAuthSnapshot;
+  readonly outputLog: string;
+  readonly failureReason?: string;
+  readonly verified: boolean;
+}
+
+export interface HelmsAiHarnessAuthV1
+  extends SpiContractDef<
+    '@helms-ai/harness-auth@1',
+    'collection',
+    {
+      capabilities: SpiOperationDef<HelmsAiHarnessAuthV1CapabilitiesParams, HarnessAuthCapabilities>;
+      status: SpiOperationDef<HelmsAiHarnessAuthV1StatusParams, HarnessAuthSnapshot>;
+      "sign-in": SpiOperationDef<HelmsAiHarnessAuthV1SignInParams, HelmsAiHarnessAuthV1SignInResult>;
+      refresh: SpiOperationDef<HelmsAiHarnessAuthV1RefreshParams, HelmsAiHarnessAuthV1RefreshResult>;
+      "sign-out": SpiOperationDef<HelmsAiHarnessAuthV1SignOutParams, HelmsAiHarnessAuthV1SignOutResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type HelmsAiHarnessAuthV1ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_HARNESS' | 'UNAVAILABLE' | 'UNSUPPORTED_OP' | 'DENIED';
+
+// === @helms-ai/harness-lifecycle@1 (v1.0.0) ===
+
+export interface HarnessInstallOrigin {
+  readonly kind: 'npm-global' | 'homebrew-formula' | 'homebrew-cask' | 'native-installer' | 'gh-extension' | 'app-bundle' | 'download-url' | 'manual' | 'absent';
+  readonly value?: string;
+}
+
+export interface HarnessLifecycleCapabilities {
+  readonly canInstall: boolean;
+  readonly canUpdate: boolean;
+  readonly canRemove: boolean;
+  readonly installSummary?: string;
+  readonly updateSummary?: string;
+  readonly removeSummary?: string;
+}
+
+export interface HarnessLifecycleSnapshot {
+  readonly harnessId: string;
+  readonly displayName: string;
+  readonly mark: string;
+  readonly installed: boolean;
+  readonly origin: HarnessInstallOrigin;
+  readonly installedVersion?: string;
+  readonly latestVersion?: string;
+  readonly updateAvailable: boolean;
+  readonly capabilities: HarnessLifecycleCapabilities;
+  readonly checkedAt: string;
+}
+
+export interface HarnessLifecycleOperationResult {
+  readonly ok: boolean;
+  readonly verified: boolean;
+  readonly snapshot: HarnessLifecycleSnapshot;
+  readonly outputLog: string;
+  readonly failureReason?: string;
+}
+
+export interface HelmsAiHarnessLifecycleV1InspectParams {
+  readonly harnessId: string;
+}
+
+export interface HelmsAiHarnessLifecycleV1InstallParams {
+  readonly harnessId: string;
+}
+
+export interface HelmsAiHarnessLifecycleV1UpdateParams {
+  readonly harnessId: string;
+}
+
+export interface HelmsAiHarnessLifecycleV1RemoveParams {
+  readonly harnessId: string;
+}
+
+export interface HelmsAiHarnessLifecycleV1
+  extends SpiContractDef<
+    '@helms-ai/harness-lifecycle@1',
+    'collection',
+    {
+      inspect: SpiOperationDef<HelmsAiHarnessLifecycleV1InspectParams, HarnessLifecycleSnapshot>;
+      install: SpiOperationDef<HelmsAiHarnessLifecycleV1InstallParams, HarnessLifecycleOperationResult>;
+      update: SpiOperationDef<HelmsAiHarnessLifecycleV1UpdateParams, HarnessLifecycleOperationResult>;
+      remove: SpiOperationDef<HelmsAiHarnessLifecycleV1RemoveParams, HarnessLifecycleOperationResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type HelmsAiHarnessLifecycleV1ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_HARNESS' | 'UNSUPPORTED_OP' | 'DENIED';
+
 // === harness-discovery@1 (v1.0.0) ===
 
 /** Detected AI coding harness inventory record. */
@@ -1562,6 +1734,8 @@ export interface GeneratedSpiContractRegistry {
   'marketplace-release@0.1': MarketplaceReleaseV01;
   'session-wakeup@1': SessionWakeupV1;
   'plugin-lifecycle@0.2': PluginLifecycleV02;
+  '@helms-ai/harness-auth@1': HelmsAiHarnessAuthV1;
+  '@helms-ai/harness-lifecycle@1': HelmsAiHarnessLifecycleV1;
   'harness-discovery@1': HarnessDiscoveryV1;
   'policy-guard@1': PolicyGuardV1;
   'harness-catalog@1': HarnessCatalogV1;

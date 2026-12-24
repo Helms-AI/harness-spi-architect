@@ -1,5 +1,9 @@
 # Documentation Log
 
+## 2026-12-24
+
+- [Architect 0.8.1](getting-started/maintenance.md) — Refresh dependencies with Harness SPI 0.17.0 (9902448bc9fc).
+
 ## 2026-12-22
 
 - Marketplace publishing now installs the site packages before it runs the tests. See [local prerequisites](getting-started/maintenance.md#coverage-ratchet).
