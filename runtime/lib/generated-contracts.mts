@@ -587,6 +587,731 @@ export interface HelmsAiHarnessLifecycleV1
 
 export type HelmsAiHarnessLifecycleV1ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_HARNESS' | 'UNSUPPORTED_OP' | 'DENIED';
 
+// === agent-trial@0.1 (v0.1.0) ===
+
+export interface AgentTrialChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialGuard {
+  readonly measure: AgentTrialGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrial {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialChange;
+  readonly measure: AgentTrialMeasure;
+  readonly guard: AgentTrialGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface TrialCaseResult {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface TrialConclusion {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface ChangeUseReportWith {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface ChangeUseReportWithout {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface ChangeUseReport {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly with: ChangeUseReportWith;
+  readonly without: ChangeUseReportWithout;
+  readonly gain: number | null;
+  readonly trialGain: number;
+  readonly health: 'too-few' | 'holding' | 'weaker' | 'gone';
+}
+
+export interface AgentTrialV01ListParams {
+  readonly state?: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly limit?: number;
+  readonly cursor?: string;
+}
+
+export interface AgentTrialV01ListResultTrialsItem {
+  readonly trialId: string;
+  readonly title: string;
+  readonly subject: string;
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly recorded: number;
+  readonly planned: number;
+}
+
+export interface AgentTrialV01ListResult {
+  readonly trials: AgentTrialV01ListResultTrialsItem[];
+  readonly nextCursor: string | null;
+}
+
+export interface AgentTrialV01ReadParams {
+  readonly trialId: string;
+}
+
+export interface AgentTrialV01ReadResultTrialChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ReadResultTrialMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ReadResultTrialGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ReadResultTrialGuard {
+  readonly measure: AgentTrialV01ReadResultTrialGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ReadResultTrial {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ReadResultTrialChange;
+  readonly measure: AgentTrialV01ReadResultTrialMeasure;
+  readonly guard: AgentTrialV01ReadResultTrialGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface AgentTrialV01ReadResultResultsItem {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface AgentTrialV01ReadResultConclusion {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface AgentTrialV01ReadResult {
+  readonly trial: AgentTrialV01ReadResultTrial;
+  readonly results: AgentTrialV01ReadResultResultsItem[];
+  readonly conclusion: AgentTrialV01ReadResultConclusion | null;
+}
+
+export interface AgentTrialV01ProposeParamsChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ProposeParamsMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeParamsGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeParamsGuard {
+  readonly measure: AgentTrialV01ProposeParamsGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ProposeParams {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ProposeParamsChange;
+  readonly measure: AgentTrialV01ProposeParamsMeasure;
+  readonly guard: AgentTrialV01ProposeParamsGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+}
+
+export interface AgentTrialV01ProposeResultChange {
+  /** What the agent receives. */
+  readonly kind: 'rule' | 'knowledge' | 'skill' | 'permission' | 'check' | 'team' | 'tool' | 'other' | (string & {});
+  readonly summary: string;
+  /** Contract that delivers the change, such as policy-guard@1. */
+  readonly contract?: string;
+}
+
+export interface AgentTrialV01ProposeResultMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeResultGuardMeasure {
+  readonly name: string;
+  readonly unit: string;
+  /** The direction that counts as an improvement. */
+  readonly better: 'lower' | 'higher';
+}
+
+export interface AgentTrialV01ProposeResultGuard {
+  readonly measure: AgentTrialV01ProposeResultGuardMeasure;
+  /** Most cases in which the guard may get worse before the trial counts as harmful. */
+  readonly maximumWorse: number;
+}
+
+export interface AgentTrialV01ProposeResult {
+  readonly trialId: string;
+  readonly title: string;
+  /** Agent or group that receives the change. */
+  readonly subject: string;
+  readonly change: AgentTrialV01ProposeResultChange;
+  readonly measure: AgentTrialV01ProposeResultMeasure;
+  readonly guard: AgentTrialV01ProposeResultGuard;
+  /** Where people can see the change in a report or in what the agent delivers. */
+  readonly visibleIn: string;
+  /** Distinct cases fixed before any result exists. */
+  readonly cases: string[];
+  readonly state: 'collecting' | 'proven' | 'not-proven' | 'harmful';
+  readonly proposedAt: string;
+  readonly recorded: number;
+}
+
+export interface AgentTrialV01RecordParamsResultsItem {
+  readonly caseId: string;
+  /** Main measure without the change. */
+  readonly without: number;
+  /** Main measure with the change. */
+  readonly with: number;
+  readonly guardWithout: number;
+  readonly guardWith: number;
+  /** Link to the run or record behind the figures. */
+  readonly evidence?: string;
+}
+
+export interface AgentTrialV01RecordParams {
+  readonly trialId: string;
+  readonly results: AgentTrialV01RecordParamsResultsItem[];
+}
+
+export interface AgentTrialV01RecordResult {
+  readonly trialId: string;
+  readonly recorded: number;
+  readonly remaining: number;
+}
+
+export interface AgentTrialV01ConcludeParams {
+  readonly trialId: string;
+}
+
+export interface AgentTrialV01ConcludeResult {
+  readonly trialId: string;
+  readonly verdict: 'proven' | 'not-proven' | 'harmful';
+  readonly cases: number;
+  readonly better: number;
+  readonly worse: number;
+  readonly same: number;
+  readonly guardWorse: number;
+  readonly meanWithout: number;
+  readonly meanWith: number;
+  /** Mean improvement. Positive always means better. */
+  readonly gain: number;
+  /** Two-sided exact sign test over the cases that differ. */
+  readonly probability: number;
+  readonly concludedAt: string;
+}
+
+export interface AgentTrialV01ObserveParamsObservation {
+  readonly caseId: string;
+  /** False when this case ran without the change for comparison. */
+  readonly applied: boolean;
+  readonly value: number;
+  readonly at: string;
+}
+
+export interface AgentTrialV01ObserveParams {
+  readonly trialId: string;
+  readonly observation: AgentTrialV01ObserveParamsObservation;
+}
+
+export interface AgentTrialV01ObserveResult {
+  readonly trialId: string;
+  readonly observations: number;
+}
+
+export interface AgentTrialV01ReportParams {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface AgentTrialV01ReportResultWith {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface AgentTrialV01ReportResultWithout {
+  readonly count: number;
+  readonly mean: number | null;
+}
+
+export interface AgentTrialV01ReportResult {
+  readonly trialId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly with: AgentTrialV01ReportResultWith;
+  readonly without: AgentTrialV01ReportResultWithout;
+  readonly gain: number | null;
+  readonly trialGain: number;
+  readonly health: 'too-few' | 'holding' | 'weaker' | 'gone';
+}
+
+export interface AgentTrialV01
+  extends SpiContractDef<
+    'agent-trial@0.1',
+    'singleton',
+    {
+      list: SpiOperationDef<AgentTrialV01ListParams, AgentTrialV01ListResult>;
+      read: SpiOperationDef<AgentTrialV01ReadParams, AgentTrialV01ReadResult>;
+      propose: SpiOperationDef<AgentTrialV01ProposeParams, AgentTrialV01ProposeResult>;
+      record: SpiOperationDef<AgentTrialV01RecordParams, AgentTrialV01RecordResult>;
+      conclude: SpiOperationDef<AgentTrialV01ConcludeParams, AgentTrialV01ConcludeResult>;
+      observe: SpiOperationDef<AgentTrialV01ObserveParams, AgentTrialV01ObserveResult>;
+      report: SpiOperationDef<AgentTrialV01ReportParams, AgentTrialV01ReportResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type AgentTrialV01ErrorCode = 'INVALID_PARAMS' | 'UNKNOWN_TRIAL' | 'CONFLICT' | 'INCOMPLETE' | 'NOT_PROVEN' | 'PERMISSION_DENIED' | 'UNSUPPORTED_OP' | 'UNAVAILABLE';
+
+// === project-knowledge@0.1 (v0.1.0) ===
+
+export interface KnowledgeContribution {
+  readonly id: string;
+  readonly owner: string;
+  readonly versionRange: string;
+  readonly dependencies: string[];
+  readonly dimensions: string[];
+  readonly kinds: string[];
+  readonly operations: string[];
+  readonly permissions: string[];
+  readonly settingsSchemaRef: string;
+  readonly health: 'healthy' | 'degraded' | 'unavailable';
+  readonly failure: 'omit-optional' | 'deny-required';
+}
+
+export interface KnowledgeDimension {
+  readonly id: string;
+  readonly valueRef: string;
+  readonly mandatory: boolean;
+}
+
+export interface KnowledgeScope {
+  /** Opaque host reference. Resolve against live authority for each operation. */
+  readonly scopeRef: string;
+  readonly bindingId: string;
+  readonly providerId: string;
+  readonly contractVersion: string;
+  readonly purpose: string;
+  readonly permittedSources: string[];
+  readonly revision: string;
+  readonly expiresAt: string;
+  readonly revocationGeneration: number;
+  readonly dimensions: KnowledgeDimension[];
+}
+
+export interface KnowledgeCard {
+  readonly ref: string;
+  readonly kind: string;
+  readonly sourceId: string;
+  readonly owner: string;
+  readonly revision: string;
+  readonly observedAt: string;
+  readonly summary: string;
+  readonly freshness: 'current' | 'drifted' | 'unknown' | 'conflicting';
+  readonly evidenceState: 'observed' | 'proposed' | 'reproduced' | 'verified' | 'reviewed' | 'adopted';
+  readonly evidenceRef?: string;
+}
+
+export interface ProjectKnowledgeV01DescribeParams {
+}
+
+export interface ProjectKnowledgeV01DescribeResult {
+  readonly contributions: KnowledgeContribution[];
+}
+
+export interface ProjectKnowledgeV01LookupParams {
+  readonly scope: KnowledgeScope;
+  /** Token limit for the entire compact serialized operation result, including citations. */
+  readonly maxTokens: number;
+  readonly tokenizer: string;
+  readonly mode: 'read' | 'preview' | 'explain' | 'replay';
+  readonly query: string;
+}
+
+export interface ProjectKnowledgeV01LookupResult {
+  readonly outcome: 'complete' | 'omitted' | 'abstained';
+  readonly cards: KnowledgeCard[];
+}
+
+export interface ProjectKnowledgeV01ExpandParams {
+  readonly scope: KnowledgeScope;
+  /** Token limit for the entire compact serialized operation result, including citations. */
+  readonly maxTokens: number;
+  readonly tokenizer: string;
+  readonly mode: 'read' | 'preview' | 'explain' | 'replay';
+  readonly ref: string;
+}
+
+export interface ProjectKnowledgeV01ExpandResult {
+  readonly outcome: 'complete' | 'omitted' | 'abstained';
+  readonly cards: KnowledgeCard[];
+}
+
+export interface ProjectKnowledgeV01IngestParams {
+  readonly scope: KnowledgeScope;
+  readonly requestId: string;
+  readonly card: KnowledgeCard;
+}
+
+export interface ProjectKnowledgeV01IngestResult {
+  readonly requestId: string;
+  readonly ref: string;
+}
+
+export interface ProjectKnowledgeV01SupersedeParams {
+  readonly scope: KnowledgeScope;
+  readonly requestId: string;
+  readonly ref: string;
+  readonly replacementRef: string;
+}
+
+export interface ProjectKnowledgeV01SupersedeResult {
+  readonly requestId: string;
+  readonly ref: string;
+}
+
+export interface ProjectKnowledgeV01WithdrawParams {
+  readonly scope: KnowledgeScope;
+  readonly requestId: string;
+  readonly ref: string;
+}
+
+export interface ProjectKnowledgeV01WithdrawResult {
+  readonly requestId: string;
+  readonly ref: string;
+}
+
+export interface ProjectKnowledgeV01ExchangeParams {
+  readonly scope: KnowledgeScope;
+  readonly requestId: string;
+  readonly ref: string;
+  readonly destinationRef: string;
+  readonly recipientRef: string;
+}
+
+export interface ProjectKnowledgeV01ExchangeResult {
+  readonly requestId: string;
+  readonly exchangeRef: string;
+  readonly expiresAt: string;
+}
+
+export interface ProjectKnowledgeV01
+  extends SpiContractDef<
+    'project-knowledge@0.1',
+    'singleton',
+    {
+      describe: SpiOperationDef<ProjectKnowledgeV01DescribeParams, ProjectKnowledgeV01DescribeResult>;
+      lookup: SpiOperationDef<ProjectKnowledgeV01LookupParams, ProjectKnowledgeV01LookupResult>;
+      expand: SpiOperationDef<ProjectKnowledgeV01ExpandParams, ProjectKnowledgeV01ExpandResult>;
+      ingest: SpiOperationDef<ProjectKnowledgeV01IngestParams, ProjectKnowledgeV01IngestResult>;
+      supersede: SpiOperationDef<ProjectKnowledgeV01SupersedeParams, ProjectKnowledgeV01SupersedeResult>;
+      withdraw: SpiOperationDef<ProjectKnowledgeV01WithdrawParams, ProjectKnowledgeV01WithdrawResult>;
+      exchange: SpiOperationDef<ProjectKnowledgeV01ExchangeParams, ProjectKnowledgeV01ExchangeResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type ProjectKnowledgeV01ErrorCode = 'INVALID_PARAMS' | 'PERMISSION_DENIED' | 'UNAVAILABLE' | 'UNSUPPORTED_OP' | 'CONFLICT';
+
+// === execution-provider@0.1 (v0.1.0) ===
+
+export interface ExecutionScope {
+  readonly grantRef: string;
+  readonly generation: number;
+  readonly issuerId: string;
+  readonly providerId: string;
+  readonly installationId: string;
+  readonly projectId: string;
+  readonly accountId: string;
+  readonly targetId: string;
+  readonly missionId: string;
+  readonly assignmentId: string;
+  readonly checkpointId: string;
+  readonly revision: string;
+  readonly runId: string;
+  readonly correlationId: string;
+  readonly attempt: number;
+  readonly expiresAt: string;
+  readonly budgetId: string;
+  readonly currency: string;
+}
+
+export interface ExecutionOwner {
+  readonly ownerId: string;
+  readonly bindingId: string;
+  readonly fence: number;
+}
+
+export interface ExecutionRelease {
+  readonly previous: ExecutionOwner;
+  readonly destinationId: string;
+  readonly bindingId: string;
+  readonly pinRef: string;
+  readonly cursorRef: string;
+  readonly releaseId: string;
+  readonly releaseGeneration: number;
+}
+
+export interface ExecutionCommitment {
+  readonly issuerId: string;
+  readonly owner: ExecutionOwner;
+  readonly receiptRef: string;
+  readonly messageSha256: string;
+  readonly signatureRef: string;
+  readonly chargeMicros: number;
+}
+
+export interface ExecutionProviderV01CapacityParams {
+  readonly scope: ExecutionScope;
+  readonly bindingId: string;
+}
+
+export interface ExecutionProviderV01CapacityResult {
+  readonly bindingId: string;
+  readonly availableSlots: number;
+  readonly observedAt: string;
+  readonly expiresAt: string;
+  readonly ceilingMicros: number;
+  readonly reservedMicros: number;
+  readonly spentMicros: number;
+}
+
+export interface ExecutionProviderV01ReserveParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+  readonly owner: ExecutionOwner;
+  readonly maximumMicros: number;
+}
+
+export interface ExecutionProviderV01ReserveResult {
+  readonly requestId: string;
+  readonly reservationId: string;
+  readonly maximumMicros: number;
+  readonly ceilingMicros: number;
+  readonly reservedMicros: number;
+  readonly spentMicros: number;
+}
+
+export interface ExecutionProviderV01ReleaseParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+  readonly previous: ExecutionOwner;
+  readonly destinationId: string;
+  readonly bindingId: string;
+  readonly pinRef: string;
+  readonly cursorRef: string;
+  readonly reservationId: string;
+}
+
+export interface ExecutionProviderV01ReleaseResult {
+  readonly requestId: string;
+  readonly release: ExecutionRelease;
+}
+
+export interface ExecutionProviderV01ClaimParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+  readonly reservationId: string;
+  readonly release: ExecutionRelease;
+}
+
+export interface ExecutionProviderV01ClaimResult {
+  readonly requestId: string;
+  readonly owner: ExecutionOwner;
+}
+
+export interface ExecutionProviderV01EffectParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+  readonly owner: ExecutionOwner;
+  readonly reservationId: string;
+  readonly actionRef: string;
+  readonly effectId: string;
+}
+
+export interface ExecutionProviderV01EffectResult {
+  readonly requestId: string;
+  readonly effectId: string;
+  readonly owner: ExecutionOwner;
+}
+
+export interface ExecutionProviderV01CommitParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+  readonly owner: ExecutionOwner;
+  readonly reservationId: string;
+  readonly evidenceRef: string;
+}
+
+export interface ExecutionProviderV01CommitResult {
+  readonly requestId: string;
+  readonly commitment: ExecutionCommitment;
+  readonly ceilingMicros: number;
+  readonly reservedMicros: number;
+  readonly spentMicros: number;
+}
+
+export interface ExecutionProviderV01ReceiptParams {
+  readonly scope: ExecutionScope;
+  readonly owner: ExecutionOwner;
+}
+
+export interface ExecutionProviderV01ReceiptResult {
+  readonly commitment: ExecutionCommitment;
+}
+
+export interface ExecutionProviderV01ReconcileParams {
+  readonly scope: ExecutionScope;
+  readonly requestId: string;
+}
+
+export interface ExecutionProviderV01ReconcileResult {
+  readonly requestId: string;
+  readonly state: 'unknown' | 'pending' | 'applied' | 'denied';
+  readonly recordRef: string;
+  readonly ceilingMicros: number;
+  readonly reservedMicros: number;
+  readonly spentMicros: number;
+}
+
+export interface ExecutionProviderV01
+  extends SpiContractDef<
+    'execution-provider@0.1',
+    'singleton',
+    {
+      capacity: SpiOperationDef<ExecutionProviderV01CapacityParams, ExecutionProviderV01CapacityResult>;
+      reserve: SpiOperationDef<ExecutionProviderV01ReserveParams, ExecutionProviderV01ReserveResult>;
+      release: SpiOperationDef<ExecutionProviderV01ReleaseParams, ExecutionProviderV01ReleaseResult>;
+      claim: SpiOperationDef<ExecutionProviderV01ClaimParams, ExecutionProviderV01ClaimResult>;
+      effect: SpiOperationDef<ExecutionProviderV01EffectParams, ExecutionProviderV01EffectResult>;
+      commit: SpiOperationDef<ExecutionProviderV01CommitParams, ExecutionProviderV01CommitResult>;
+      receipt: SpiOperationDef<ExecutionProviderV01ReceiptParams, ExecutionProviderV01ReceiptResult>;
+      reconcile: SpiOperationDef<ExecutionProviderV01ReconcileParams, ExecutionProviderV01ReconcileResult>;
+    },
+    Record<string, Record<string, unknown>>
+  > {}
+
+export type ExecutionProviderV01ErrorCode = 'INVALID_PARAMS' | 'PERMISSION_DENIED' | 'CONFLICT' | 'UNAVAILABLE' | 'UNSUPPORTED_OP';
+
 // === harness-discovery@1 (v1.0.0) ===
 
 /** Detected AI coding harness inventory record. */
@@ -1736,6 +2461,9 @@ export interface GeneratedSpiContractRegistry {
   'plugin-lifecycle@0.2': PluginLifecycleV02;
   '@helms-ai/harness-auth@1': HelmsAiHarnessAuthV1;
   '@helms-ai/harness-lifecycle@1': HelmsAiHarnessLifecycleV1;
+  'agent-trial@0.1': AgentTrialV01;
+  'project-knowledge@0.1': ProjectKnowledgeV01;
+  'execution-provider@0.1': ExecutionProviderV01;
   'harness-discovery@1': HarnessDiscoveryV1;
   'policy-guard@1': PolicyGuardV1;
   'harness-catalog@1': HarnessCatalogV1;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 (2026-12-31)
+
+- Refresh dependencies with Harness SPI 0.21.0 (b85a0f20c791).
+
 ## 0.8.1 (2026-12-24)
 
 - Refresh dependencies with Harness SPI 0.17.0 (9902448bc9fc).
