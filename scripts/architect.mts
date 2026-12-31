@@ -36,6 +36,7 @@ async function main(argv: readonly string[]): Promise<void> {
     print({
       usage:
         'spi-architect <command> [--root path] [--json object | --input file | --stdin] [--plan-id sha256]',
+      knowledge: 'analyze, studio or mcp --knowledge <relative.json> [--compare-knowledge <proposed.json>] [--knowledge-metrics <approved-sha256>]',
       reviewedSources: 'Repeat --reviewed-source <sha256>:<relative-path> for analyze, map, assess, design, studio, govern or MCP startup.',
       mcp: 'spi-architect mcp [--root path] [--access inspect|write|execute|full] [--reviewed-source sha256:path]...',
       spi: 'spi-architect spi <upstream CLI arguments>',
@@ -60,16 +61,25 @@ async function main(argv: readonly string[]): Promise<void> {
       access: { type: 'string' },
       'plan-id': { type: 'string' },
       'reviewed-source': { type: 'string', multiple: true },
+      knowledge: { type: 'string' },
+      'compare-knowledge': { type: 'string' },
+      'knowledge-metrics': { type: 'string' },
     },
   });
   const reviewedSources = parseReviewedSources(values['reviewed-source'] ?? []);
+  const compare = values['compare-knowledge'];
+  const metrics = values['knowledge-metrics'];
+  if ([values.knowledge, compare, metrics].some(v => v !== undefined)
+      && (!values.knowledge || !['analyze', 'studio', 'mcp'].includes(command)))
+    throw Error('Use --knowledge with analyze, studio or mcp');
+  const knowledge = values.knowledge ? { path: values.knowledge, compare, metrics } : undefined;
   const ws = new Workspace(values.root ?? process.env.ARCHITECT_ROOT ?? process.cwd());
   if (command === 'mcp') {
     const access = values.access ?? process.env.ARCHITECT_ACCESS ?? 'inspect';
     if (access !== 'inspect' && access !== 'write' && access !== 'execute' && access !== 'full')
       throw new Error('Invalid access');
     const { startMcp } = await import('../lib/mcp.mts');
-    startMcp(ws.root, access, reviewedSources);
+    startMcp(ws.root, access, reviewedSources, undefined, knowledge);
     return;
   }
   if (!tools.some((t) => t.name === 'architect_' + command))
@@ -83,7 +93,7 @@ async function main(argv: readonly string[]): Promise<void> {
   const planId = values['plan-id'];
   if (planId !== undefined && command !== 'apply') throw new Error('--plan-id is only for apply');
   const { execute } = await import('../lib/commands.mts');
-  const report = execute(command, planId !== undefined ? { spec: raw, planId } : raw, ws, reviewedSources);
+  const report = execute(command, planId !== undefined ? { spec: raw, planId } : raw, ws, reviewedSources, knowledge);
   print(report);
   if ('ok' in report && !report.ok) process.exitCode = 1;
 }

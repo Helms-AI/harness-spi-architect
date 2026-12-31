@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, analysis, contracts, governance]
 generated:
   by: process:harness-spi-architect
-  at: "2026-12-22T15:19:00Z"
-stale_after: "2027-06-22T13:20:00Z"
+  at: "2026-12-31T03:00:00Z"
+stale_after: "2027-06-30T03:00:00Z"
 ---
 
 Suppose a checkout service imports a pricing adapter directly. You want to replace pricing without editing every caller. Start with the import graph, confirm the call sites and then choose a contract.
@@ -20,6 +20,27 @@ node scripts/architect.mts map --root .
 ```
 
 The scanner reads source locally. It does not execute application code, install dependencies or send code to a registry. Its output includes paths, module names and symbols. Review those details before sharing a report with another party.
+
+## Inspect project knowledge
+
+Use a host-approved export of public descriptors and effective bindings. The analyzer reads the experimental [project-knowledge@0.1 contract](https://harness-spi.helms.ai/v0.1/contracts/project-knowledge@0.1/0.1.0/contract.json) from a pinned local copy of revision `0.1.0`. It never calls a provider, reads evidence cards or changes a binding. Keep source references, private values and grants out of exports.
+
+```sh
+node scripts/architect.mts analyze --root . --knowledge current.json --compare-knowledge proposed.json
+node scripts/architect.mts mcp --access inspect --root . --knowledge current.json --compare-knowledge proposed.json
+```
+
+In a compatible MCP host open `architect_studio` and select **Contracts**. The CLI command `studio` returns the same JSON as `analyze`. Only the operator chooses input files at startup. Paths must name regular, unlinked JSON files inside the workspace, at most 1 MiB each. Omit the comparison to inspect a single graph.
+
+Each file contains an Architect inspection envelope. The provider's `contributions` array follows the published `describe` response. The surrounding fields describe the host's configuration. For a runnable example see `test/knowledge-fixture.mts` in the source distribution.
+
+- Set `contract` to `project-knowledge@0.1` and `version` to `0.1.0`.
+- Each entry in `providers` supplies an `id`, provider release `version` and `contributions`. Use distinct contribution IDs across the export. A descriptor's `versionRange` applies to the contract revision.
+- `resolvers` lists registered dimension IDs. `disabled` lists contribution IDs. Use `parents` entries with `child` and `parent` IDs for nested contributions. Provide empty arrays when there are no entries.
+- Each entry in `bindings` identifies the effective `id`, `stage`, inheritance `origin`, selected `contribution`, required `operations`, `mandatory` dimension IDs and `exclusions`. An excluded mandatory dimension blocks the stage. Candidates must support the required operations, dimensions and kinds without adding declared permissions through dependencies.
+- Health and optional `observations` entries with `id` and `latencyMs` are withheld by default. After authorizing disclosure to the CLI or host audience, supply `--knowledge-metrics <sha256>` with the exact SHA-256 of the current file. Every refresh verifies that digest. The proposed snapshot never exposes observations.
+
+Review the affected stages under `knowledge.changes` before disabling, replacing, upgrading, rolling back or removing a contribution. The current and proposed graphs retain unaffected bindings. Compatibility describes declared requirements only. The host must still verify authority at use time.
 
 ## Follow the evidence
 

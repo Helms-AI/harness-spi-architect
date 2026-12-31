@@ -6,8 +6,8 @@ status: stable
 tags: [harness-spi-architect, reference]
 generated:
   by: "process:harness-spi-architect"
-  at: "2026-12-22T15:24:00Z"
-stale_after: "2027-06-17T16:33:00Z"
+  at: "2026-12-31T03:00:00Z"
+stale_after: "2027-06-30T03:00:00Z"
 ---
 
 From a checkout use `node scripts/architect.mts <command> --root <directory>`. For MCP, prefix the command with `architect_` and pass the same JSON object. The server selects the workspace. Run `help` for full JSON schemas, or inspect `operations.spec.json` for the canonical OperationSpec v1 contract of all 20 local `architect_*` tools. The MCP profile is a minimum grant. Set `HARNESS_SPI_ARCHITECT_READ_ONLY=true` to strip and block write `architect_*` tools regardless of profile. See [how the profiles work](security.md).
@@ -40,6 +40,8 @@ For [reviewed source imports](analysis.md), repeat `--reviewed-source <sha256>:<
 | `rollback` | `write` | `name` | Reverse reviewed import edits and remove unchanged generated files. Refuses drift. |
 
 ## Inputs and results
+
+For [project knowledge inspection](analysis.md#inspect-project-knowledge), start `analyze`, `studio` or `mcp` with `--knowledge <relative.json>`. Add `--compare-knowledge <proposed.json>` for a read-only impact preview. Only the host operator may supply `--knowledge-metrics <approved-sha256>` to disclose health and latency from the current snapshot.
 
 Choose one of `--json`, `--input` or `--stdin`. Paths passed to `--input` resolve from the current shell directory. Source paths inside specifications resolve from the workspace. JSON input is limited to 1 MiB. The CLI returns JSON and exits unsuccessfully on failed checks. Allow up to 330 seconds for a switch with maximum provider timeouts. Check the binding before retrying any interrupted operation. A failed MCP call can return a structured report with `isError`. Review nested results and scan warnings as well.
 

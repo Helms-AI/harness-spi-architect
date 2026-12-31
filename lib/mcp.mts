@@ -19,6 +19,7 @@ const resource = {
 const limit = 1024 * 1024;
 
 export interface McpSession {
+  readonly knowledge?: import('./knowledge-types.mts').KnowledgeSource;
   readonly root: string;
   readonly access: Access;
   readonly reviewedSources: readonly ReviewedSource[];
@@ -63,12 +64,12 @@ function failure(message: string): ToolResult {
 }
 
 // Caller-controlled arguments stay in memory. The command comes from the static registry.
-function invoke({ root, reviewedSources }: McpSession, name: string, args: Fields): ToolResult {
+function invoke({ root, reviewedSources, knowledge }: McpSession, name: string, args: Fields): ToolResult {
   const action = name.slice('architect_'.length);
   // Only the host can grant access. execute() rechecks the file digest on every scan.
   const pins = supportsReviewedSources(action) ? reviewedSources : [];
   try {
-    const report = execute(action, args, new Workspace(root), pins);
+    const report = execute(action, args, new Workspace(root), pins, knowledge);
     const parsed: unknown = JSON.parse(JSON.stringify(report));
     if (data(parsed)) return output(parsed);
     return failure('Architect command returned no complete object. Inspect the workspace before retrying.');
@@ -194,8 +195,9 @@ export function startMcp(
   access: Access,
   reviewedSources: readonly ReviewedSource[] = [],
   readOnly: boolean = isReadOnlyMode(),
+  knowledge?: McpSession['knowledge'],
 ): void {
-  void serve({ root, access, reviewedSources, readOnly }).catch(() => {
+  void serve({ root, access, reviewedSources, readOnly, knowledge }).catch(() => {
     process.stderr.write('Architect MCP stream closed unexpectedly.\n');
     process.exitCode = 1;
   });
