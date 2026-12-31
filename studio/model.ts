@@ -1,5 +1,6 @@
 import { goPackagePath } from '../lib/analysis-go.mts';
 import type { ContractSite } from '../lib/contract-evidence.mts';
+import type { KnowledgeReport } from '../lib/knowledge-types.mts';
 import type { CycleReview, DependencyEdge as Edge, SourceFile as FileInfo } from '../lib/analysis.mts';
 export type { Edge, FileInfo };
 
@@ -11,6 +12,7 @@ interface Candidate {
   action?: 'reuse' | 'review' | 'propose';
 }
 export interface Snapshot {
+  knowledge?: KnowledgeReport;
   reviewedSources?: readonly string[];
   contractSites?: readonly ContractSite[];
   processCalls?: readonly Evidence[];
@@ -38,8 +40,33 @@ const swiftTarget = (value: unknown): value is NonNullable<FileInfo['swiftTarget
     && (value.path === '.' || (!/^[A-Za-z]:/u.test(value.path)
       && value.path.split('/').every(part => swiftName(part) && part !== '.' && part !== '..')));
 
+function knowledgeGraph(value: unknown): boolean {
+  return fields(value) && strings(value.resolvers) && strings(value.issues)
+    && entries(value.contributions, c => typeof c.id === 'string' && typeof c.provider === 'string'
+      && typeof c.version === 'string' && typeof c.versionRange === 'string' && typeof c.owner === 'string'
+      && typeof c.settingsSchemaRef === 'string' && (c.failure === 'deny-required' || c.failure === 'omit-optional')
+      && (c.parent === undefined || typeof c.parent === 'string')
+      && (c.health === undefined || (typeof c.health === 'string' && ['healthy', 'degraded', 'unavailable'].includes(c.health)))
+      && (c.latencyMs === undefined || Number.isFinite(c.latencyMs))
+      && strings(c.operations) && strings(c.permissions) && strings(c.dependencies) && strings(c.dimensions)
+      && strings(c.kinds) && strings(c.issues))
+    && entries(value.bindings, b => typeof b.id === 'string' && typeof b.origin === 'string' && typeof b.stage === 'string'
+      && typeof b.contribution === 'string' && typeof b.covered === 'boolean' && strings(b.issues)
+      && strings(b.operations) && strings(b.mandatory) && strings(b.exclusions) && strings(b.candidates)
+      && strings(b.requiredPermissions));
+}
+
+function knowledge(value: unknown): boolean {
+  return fields(value) && value.contract === 'project-knowledge@0.1' && value.version === '0.1.0'
+    && knowledgeGraph(value.current) && (value.proposed === undefined || knowledgeGraph(value.proposed))
+    && entries(value.changes, c => typeof c.id === 'string' && typeof c.stage === 'string'
+      && typeof c.lostCoverage === 'boolean' && typeof c.action === 'string'
+      && ['disable', 'replace', 'upgrade', 'rollback', 'remove', 'rebind', 'add'].includes(c.action));
+}
+
 export function isSnapshot(data: unknown): data is Snapshot {
   return fields(data) && strings(data.languages) && strings(data.frameworks) && strings(data.warnings)
+    && (data.knowledge === undefined || knowledge(data.knowledge))
     && (data.reviewedSources === undefined || (strings(data.reviewedSources) && data.reviewedSources.length <= 64))
     && typeof data.truncated === 'boolean' && Array.isArray(data.cycles) && data.cycles.every(strings)
     && (data.contractSites === undefined || entries(data.contractSites, s => location(s)
