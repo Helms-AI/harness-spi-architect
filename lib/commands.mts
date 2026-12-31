@@ -30,6 +30,8 @@ import { Workspace, fields, word, type Fields } from './workspace.mts';
 import { supportsReviewedSources, type ReviewedSource } from './reviewed-source.mts';
 import { embedAnalysis } from '../studio/embed.mts';
 import type { VerificationReport } from './verify.mts';
+import { inspectKnowledge } from './knowledge.mts';
+import type { KnowledgeSource } from './knowledge-types.mts';
 
 interface Design {
   readonly boundary: 'internal' | 'external';
@@ -155,7 +157,7 @@ function design(scan: Analysis): DesignReport {
   });
   return { ...failure(scan), options, assessment: assess(scan) };
 }
-export function execute(command: string, args: Fields, ws: Workspace, reviewedSources: readonly ReviewedSource[] = []): Report {
+export function execute(command: string, args: Fields, ws: Workspace, reviewedSources: readonly ReviewedSource[] = [], source?: KnowledgeSource): Report {
   if (reviewedSources.length && !supportsReviewedSources(command))
     throw new Error('--reviewed-source is only for dependency scans and MCP startup');
   switch (command) {
@@ -209,7 +211,8 @@ export function execute(command: string, args: Fields, ws: Workspace, reviewedSo
         operations: Object.keys(c.operations),
       })),
     };
-  const scan = analyze(ws.root, { reviewedSources });
+  const knowledge = source && (command === 'studio' || command === 'analyze') ? inspectKnowledge(ws, source) : undefined;
+  const scan = analyze(ws.root, { reviewedSources }, knowledge);
   switch (command) {
     case 'analyze':
     case 'studio':
