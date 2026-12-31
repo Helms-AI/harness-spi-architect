@@ -3,6 +3,7 @@ import { moduleName } from './swift-manifest.mts';
 import { productionFile, rank } from './analysis-rank.mts';
 import { parseDeclarations, type Declarations } from './declarations.mts';
 import { ContractEvidence, type ContractSite } from './contract-evidence.mts';
+import type { KnowledgeReport } from './knowledge-types.mts';
 import { inventory, pathMatches, validGlob, type ScanOptions } from './analysis-scan.mts';
 import { GoPackages, goPackagePath } from './analysis-go.mts';
 import { dependency, framework, integration, references, type DependencyEdge, type IntegrationType } from './analysis-languages.mts';
@@ -38,6 +39,7 @@ export interface CycleReview {
 /** Present only when a scan found nothing to analyze. The rest of the report stays available for diagnosis. */
 export interface ScanFailure { readonly ok: false; readonly error: string }
 export interface Analysis extends Partial<ScanFailure> {
+  readonly knowledge?: KnowledgeReport;
   readonly reviewedSources?: readonly string[];
   readonly declarations: Declarations | null;
   readonly contractSites: readonly ContractSite[];
@@ -75,13 +77,10 @@ function graphSource(edge: DependencyEdge): string {
 }
 
 // Strongly connected components give one actionable group per dependency cycle cluster.
-function cycleGroups(edges: readonly DependencyEdge[]): string[][] {
+export function cycleGroups(edges: readonly Pick<DependencyEdge, 'from' | 'to'>[]): string[][] {
   const outgoing = new Map<string, Set<string>>();
   const incoming = new Map<string, Set<string>>();
-  for (const edge of edges) {
-    if (edge.kind !== 'local') continue;
-    const from = graphSource(edge);
-    const { to } = edge;
+  for (const { from, to } of edges) {
     if (!outgoing.has(from)) outgoing.set(from, new Set());
     if (!incoming.has(to)) incoming.set(to, new Set());
     outgoing.get(from)?.add(to);
@@ -172,7 +171,7 @@ function render(edges: readonly DependencyEdge[], integrations: readonly Integra
 
 const emptyScan: ScanFailure = { ok: false, error: 'No supported source files were analyzed beyond package metadata' };
 
-export function analyze(root: string, options: ScanOptions = {}): Analysis {
+export function analyze(root: string, options: ScanOptions = {}, knowledge?: KnowledgeReport): Analysis {
   const snapshot = inventory(root, options);
   const reviewed = options.reviewedSources?.length
     ? { reviewedSources: snapshot.sources.filter(source => source.reviewed).map(source => source.path).sort() } : {};
@@ -181,7 +180,7 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   const warnings = new Set(snapshot.warnings);
   const swift = new SwiftPackages(snapshot, warnings);
   const sources = [...snapshot.sources, ...swift.clangSources];
-  const empty = !sources.some(source => source.path !== source.swiftManifest);
+  const empty = !knowledge && !sources.some(source => source.path !== source.swiftManifest);
   if (empty) warnings.add(emptyScan.error);
   let declarations: Declarations | null = null;
   try { declarations = parseDeclarations(snapshot.capabilitiesText); }
@@ -235,12 +234,13 @@ export function analyze(root: string, options: ScanOptions = {}): Analysis {
   }
   // Test imports remain visible to inspection and governance, outside the production package graph.
   const graph = edges.filter(edge => !edge.targetOnly && (!edge.from.endsWith('.go') || goPackagePath(edge.from) !== undefined));
-  const cycles = cycleGroups(graph);
+  const cycles = cycleGroups(graph.filter(edge => edge.kind === 'local').map(edge => ({ from: graphSource(edge), to: edge.to })));
   const cycleReviews = reviewCycles(graph, cycles);
   const contractSites = sites.list();
   const integrations = [...signals.values()];
   return {
     ...(empty ? emptyScan : {}),
+    ...(knowledge ? { knowledge } : {}),
     ...reviewed,
     languages: [...languages].sort(), frameworks: [...frameworks].sort(), files, edges, cycles, integrations,
     declarations, contractSites, cycleReviews, processCalls, unresolved, targetOnly,

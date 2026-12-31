@@ -1,0 +1,714 @@
+{
+  "id": "project-knowledge@0.1",
+  "name": "Scoped Project Knowledge",
+  "version": "0.1.0",
+  "spiVersion": "0.2",
+  "summary": "Discover knowledge contributions and retrieve bounded evidence cards under a live host grant.",
+  "status": "experimental",
+  "cardinality": "singleton",
+  "failMode": "fail-closed",
+  "allowWorkspaceStatic": false,
+  "supportedTransports": [
+    "exec",
+    "ipc",
+    "injected"
+  ],
+  "tags": [
+    "knowledge",
+    "context",
+    "provenance",
+    "scope"
+  ],
+  "features": {
+    "required": [
+      "describe",
+      "lookup",
+      "expand"
+    ],
+    "optional": [
+      "ingest",
+      "supersede",
+      "withdraw",
+      "exchange"
+    ]
+  },
+  "models": {
+    "KnowledgeContribution": {
+      "kind": "struct",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+          "maxLength": 160
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "versionRange": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+            "maxLength": 160
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "settingsSchemaRef": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "health": {
+          "type": "string",
+          "enum": [
+            "healthy",
+            "degraded",
+            "unavailable"
+          ]
+        },
+        "failure": {
+          "type": "string",
+          "enum": [
+            "omit-optional",
+            "deny-required"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "versionRange",
+        "dependencies",
+        "dimensions",
+        "kinds",
+        "operations",
+        "permissions",
+        "settingsSchemaRef",
+        "health",
+        "failure"
+      ],
+      "additionalProperties": false
+    },
+    "KnowledgeDimension": {
+      "kind": "struct",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+          "maxLength": 160
+        },
+        "valueRef": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "mandatory": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "valueRef",
+        "mandatory"
+      ],
+      "additionalProperties": false
+    },
+    "KnowledgeScope": {
+      "kind": "struct",
+      "type": "object",
+      "properties": {
+        "scopeRef": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$",
+          "description": "Opaque host reference. Resolve against live authority for each operation."
+        },
+        "bindingId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "providerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "contractVersion": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "purpose": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+          "maxLength": 160
+        },
+        "permittedSources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revocationGeneration": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/models/KnowledgeDimension"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "scopeRef",
+        "bindingId",
+        "providerId",
+        "contractVersion",
+        "purpose",
+        "permittedSources",
+        "revision",
+        "expiresAt",
+        "revocationGeneration",
+        "dimensions"
+      ],
+      "additionalProperties": false
+    },
+    "KnowledgeCard": {
+      "kind": "struct",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*$",
+          "maxLength": 160
+        },
+        "sourceId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "freshness": {
+          "type": "string",
+          "enum": [
+            "current",
+            "drifted",
+            "unknown",
+            "conflicting"
+          ]
+        },
+        "evidenceState": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "proposed",
+            "reproduced",
+            "verified",
+            "reviewed",
+            "adopted"
+          ]
+        },
+        "evidenceRef": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+        }
+      },
+      "required": [
+        "ref",
+        "kind",
+        "sourceId",
+        "owner",
+        "revision",
+        "observedAt",
+        "summary",
+        "freshness",
+        "evidenceState"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "errors": [
+    {
+      "code": "INVALID_PARAMS",
+      "summary": "The request or budget is malformed.",
+      "retryable": false
+    },
+    {
+      "code": "PERMISSION_DENIED",
+      "summary": "The host cannot confirm permission. Reveal no source metadata.",
+      "retryable": false
+    },
+    {
+      "code": "UNAVAILABLE",
+      "summary": "The requested provider is unavailable.",
+      "retryable": true
+    },
+    {
+      "code": "UNSUPPORTED_OP",
+      "summary": "This operation is not supported.",
+      "retryable": false
+    },
+    {
+      "code": "CONFLICT",
+      "summary": "The reference changed or a request ID was reused with different content.",
+      "retryable": false
+    }
+  ],
+  "operations": {
+    "describe": {
+      "required": true,
+      "summary": "List public contribution descriptors without reading private sources.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "contributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/models/KnowledgeContribution"
+            },
+            "minItems": 1,
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "contributions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lookup": {
+      "required": true,
+      "summary": "Find authorized whole cards within a token budget.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "maxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32768,
+            "description": "Token limit for the entire compact serialized operation result, including citations."
+          },
+          "tokenizer": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "read",
+              "preview",
+              "explain",
+              "replay"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "scope",
+          "maxTokens",
+          "tokenizer",
+          "mode",
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "omitted",
+              "abstained"
+            ]
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/models/KnowledgeCard"
+            },
+            "minItems": 0,
+            "maxItems": 16
+          }
+        },
+        "required": [
+          "outcome",
+          "cards"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "expand": {
+      "required": true,
+      "summary": "Revalidate current authority and expand one eligible reference within budget.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "maxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32768,
+            "description": "Token limit for the entire compact serialized operation result, including citations."
+          },
+          "tokenizer": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "read",
+              "preview",
+              "explain",
+              "replay"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "scope",
+          "maxTokens",
+          "tokenizer",
+          "mode",
+          "ref"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "omitted",
+              "abstained"
+            ]
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/models/KnowledgeCard"
+            },
+            "minItems": 0,
+            "maxItems": 1
+          }
+        },
+        "required": [
+          "outcome",
+          "cards"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ingest": {
+      "required": false,
+      "summary": "Submit one finding with provenance for an authorized source.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "card": {
+            "$ref": "#/models/KnowledgeCard"
+          }
+        },
+        "required": [
+          "scope",
+          "requestId",
+          "card"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "requestId",
+          "ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "supersede": {
+      "required": false,
+      "summary": "Retire an old reference in favor of a separately authorized replacement.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "replacementRef": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "scope",
+          "requestId",
+          "ref",
+          "replacementRef"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "requestId",
+          "ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "withdraw": {
+      "required": false,
+      "summary": "Make a reference ineligible for future retrieval, including cached expansion.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "scope",
+          "requestId",
+          "ref"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "requestId",
+          "ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "exchange": {
+      "required": false,
+      "summary": "Prepare a destination-bound reference for an approved recipient. Send no content or grant.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/models/KnowledgeScope"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "destinationRef": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "recipientRef": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          }
+        },
+        "required": [
+          "scope",
+          "requestId",
+          "ref",
+          "destinationRef",
+          "recipientRef"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "exchangeRef": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestId",
+          "exchangeRef",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "stateProjection": {
+    "fields": {},
+    "operations": {}
+  },
+  "aiHints": {
+    "invariants": [
+      "The host resolves every mandatory dimension, intersects source permissions and checks the actual binding, operation, revision, expiry and generation before dispatch and before delivery. Never fall back on denial.",
+      "Every read including expansion requires live reauthorization. A reference or card never grants access. Withhold withdrawn, superseded or inaccessible results and do not disclose their counts.",
+      "Preview, explain and replay never change recall weights, timestamps, counters or persistent state. No read triggers ingestion, learning, commands or exchange.",
+      "Omit whole eligible cards when over budget. Abstain with no cards when there is no supported answer. A denial must return PERMISSION_DENIED.",
+      "Verified or higher evidence states require matching evidence. Apply each mutation once per binding and request ID. Reject conflicting retries."
+    ]
+  },
+  "chunkId": "contract:project-knowledge@0.1",
+  "estimatedTokens": 2836,
+  "tckUrl": "/v0.1/tck/project-knowledge@0.1.tck.json",
+  "immutableUrl": "/v0.1/contracts/project-knowledge@0.1/0.1.0/contract.json",
+  "immutableTckUrl": "/v0.1/contracts/project-knowledge@0.1/0.1.0/tck.json",
+  "versionsUrl": "/v0.1/contracts/project-knowledge@0.1/versions.json"
+}

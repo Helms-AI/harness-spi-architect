@@ -8,6 +8,10 @@ import { resolve } from 'node:path';
 import { setImmediate as tick } from 'node:timers/promises';
 import { App } from '@modelcontextprotocol/ext-apps';
 import { placeholder } from '../studio/embed.mts';
+import { FixtureRepo } from './fixture-repo.mts';
+import { configuration, root } from './knowledge-fixture.mts';
+import { inspectKnowledge } from '../lib/knowledge.mts';
+import { Workspace, digest } from '../lib/workspace.mts';
 interface Page {
   window: Window & typeof globalThis;
 }
@@ -81,6 +85,40 @@ test('Studio host navigates evidence, package callers, governance previews and f
   await tick();
   assert.match(text(), /No supported/);
   for (const view of ['Review', 'Boundaries', 'Contracts', 'Map']) tab(view);
+  const repo = new FixtureRepo(t);
+  repo.put('now.json', configuration());
+  repo.put('then.json', { ...configuration(), disabled: [root] });
+  const ws = new Workspace(repo.root);
+  const source = { path: 'now.json', compare: 'then.json' };
+  const knowledge = inspectKnowledge(ws, source);
+  send({ structuredContent: { ...empty, knowledge } });
+  tab('Contracts');
+  for (const label of ['sample.org/orbit', 'disabled-ancestor', 'other.org/search', 'team', 'sample.org/read',
+    'project-knowledge@0.1', '0.1.0', 'lookup', 'retrieval', 'Coverage lost', 'disable']) assert.ok(text().includes(label), label);
+  assert.doesNotMatch(text(), /12345|healthy/);
+  send({ structuredContent: { ...empty, knowledge: inspectKnowledge(ws, { path: 'now.json', metrics: digest(repo.read('now.json')) }) } });
+  assert.match(text(), /12345 ms/);
+  assert.match(text(), /healthy/);
+  send({ isError: true });
+  assert.doesNotMatch(text(), /12345 ms|healthy/);
+  const upgrade = configuration();
+  upgrade.providers[0]!.version = '1.3.0';
+  repo.put('upgrade.json', upgrade);
+  const preview = inspectKnowledge(ws, { ...source, compare: 'upgrade.json' });
+  for (const failed of [{ isError: true }, undefined]) {
+    send({ structuredContent: { ...empty, knowledge: preview } });
+    assert.match(text(), /upgrade/);
+    assert.doesNotMatch(text(), /Coverage lost/);
+    reply = failed;
+    click('#refresh');
+    await tick();
+    assert.doesNotMatch(text(), /sample.org\/orbit/);
+  }
+  send({ structuredContent: { ...empty, knowledge } });
+  send({ structuredContent: { ...empty, knowledge: { ...knowledge, changes: [{ id: '<bad>' }] } } });
+  assert.doesNotMatch(text(), /<bad>|sample.org\/orbit/);
+  send({ structuredContent: empty });
+  tab('Map');
   const ev = { file: 'app.ts', line: 1, symbol: 'call' };
   const candidate = { id: 'case@1', title: 'Case', rationale: 'Example', score: 90 };
   const report = {

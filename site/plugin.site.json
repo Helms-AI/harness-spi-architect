@@ -66,7 +66,7 @@
     {
       "kind": "MCP",
       "name": "architect_studio",
-      "summary": "Explore architecture findings in a compatible MCP Apps host."
+      "summary": "Explore architecture findings and inspect project knowledge bindings, dependencies and replacement impact in a compatible MCP Apps host."
     },
     {
       "kind": "MCP",
