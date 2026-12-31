@@ -4,6 +4,7 @@ import { isSnapshot, type Snapshot } from './model.ts';
 import { button, disclosure, el, list, references, section } from './components.ts';
 import { rulePreview } from './review.ts';
 import { dependencyMap } from './map.ts';
+import { knowledgeReview } from './knowledge.ts';
 
 const views = ['Map', 'Contracts', 'Boundaries', 'Review'] as const;
 type View = typeof views[number];
@@ -18,6 +19,7 @@ const status = element('status');
 const refresh = element('refresh');
 const theme = element('theme');
 let current: View = 'Map';
+let withoutKnowledge: Snapshot | undefined;
 
 function applyTheme(light: boolean): void {
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
@@ -30,6 +32,8 @@ theme.onclick = () => {
 };
 
 function render(report: Snapshot): void {
+  const { knowledge, ...publicScan } = report;
+  withoutKnowledge = knowledge ? publicScan : undefined;
   const viewButtons = new Map<View, HTMLButtonElement>();
   function openFile(path: string): void {
     show('Map', path);
@@ -37,6 +41,7 @@ function render(report: Snapshot): void {
   }
   function contracts(): HTMLElement {
     const body = section('Contract candidates', 'Compare suggested interfaces with the registry before authoring a new contract.');
+    if (report.knowledge) body.append(knowledgeReview(report.knowledge));
     body.append(list(report.recommendations, c => {
       const item = el('article');
       const title = el('h3', '', c.title);
@@ -165,7 +170,10 @@ function render(report: Snapshot): void {
 
 function accept(data: unknown): boolean {
   const value = data && typeof data === 'object' && 'analysis' in data ? data.analysis : data;
-  if (!isSnapshot(value)) return false;
+  if (!isSnapshot(value)) {
+    if (withoutKnowledge) render(withoutKnowledge);
+    return false;
+  }
   render(value);
   return true;
 }
@@ -173,8 +181,8 @@ function accept(data: unknown): boolean {
 async function connect(): Promise<void> {
   const app = new App({ name: 'Harness SPI Architect', version: pkg.version }, {});
   app.ontoolresult = result => {
-    if (!result.isError) accept(result.structuredContent);
-    else status.textContent = 'The host could not scan this workspace. Check the requested scope.';
+    if (!accept(result.isError ? null : result.structuredContent))
+      status.textContent = 'The host could not scan this workspace. Check the requested scope.';
   };
   await app.connect();
   element('mode').textContent = 'Host';
@@ -185,8 +193,9 @@ async function connect(): Promise<void> {
     status.textContent = 'Reading the workspace…';
     try {
       const result = await app.callServerTool({ name: 'architect_analyze', arguments: {} });
-      if (result.isError || !accept(result.structuredContent)) status.textContent = 'No valid analysis returned. Check the host workspace.';
+      if (!accept(result.isError ? null : result.structuredContent)) status.textContent = 'No valid analysis returned. Check the host workspace.';
     } catch {
+      if (withoutKnowledge) render(withoutKnowledge);
       status.textContent = 'Unable to refresh. Check the host connection.';
     } finally {
       refresh.disabled = false;
