@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- [Architect 0.8.2](getting-started/maintenance.md) — Refresh dependencies with Harness SPI 0.21.0 (b85a0f20c791).
+
 - Added [project knowledge inspection](getting-started/analysis.md#inspect-project-knowledge) for provider dependencies, inherited bindings and replacement impact in the CLI and Studio.
 
 ## 2026-12-24

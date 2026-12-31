@@ -1,7 +1,7 @@
 {
   "source": "harness-spi",
-  "commit": "9902448bc9fc25e9e0a09847b2c346f5fe8f3b93",
-  "version": "0.17.0",
+  "commit": "b85a0f20c791e57e9dfb2a8ca5eaaef4e6828f8f",
+  "version": "0.21.0",
   "files": [
     {
       "path": "LICENSE",
@@ -10,12 +10,12 @@
     },
     {
       "path": "assets/studio.html",
-      "sha256": "3128faa54e31132683304dac451990b58b3898384ac043c3b227240524061aa3",
+      "sha256": "9bc08c41e4935d123f00c72a332d0e81e132777646a2eb1cb70a39b26414ddb9",
       "executable": false
     },
     {
       "path": "catalog/src/contracts.mts",
-      "sha256": "5a0908ae8687d0834dde6f5856c659e88205041833f64a4e1b456e260c50fe12",
+      "sha256": "cde7b6e1257ff905dd45c95b8c697be635ad4b56d0eb52cd11d20d4ea5ccb6a2",
       "executable": false
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "path": "catalog/src/tck.mts",
-      "sha256": "ee8f0b15e7c3e766432349ad2e880f012d963318b4a12de14b7ee5d73730a09f",
+      "sha256": "a70de8c477550d2421d92fb2a9d483f4c7c22a955ecd1a4574e1322f49c80681",
       "executable": false
     },
     {
@@ -120,7 +120,7 @@
     },
     {
       "path": "lib/codegen-core/targets/go.mts",
-      "sha256": "45437c31889e854f921263564f03a93f2418429c6f4006c5883881e7e19c6d6f",
+      "sha256": "74f657d40559a62678d88533ea71aa20d58d71a245eda287acff7bc0372ea71a",
       "executable": false
     },
     {
@@ -170,12 +170,17 @@
     },
     {
       "path": "lib/generated-contracts.mts",
-      "sha256": "7c8164e715ceef22d37330b0889f2a2f5dde191ddf9ca544c177edfaec5b3706",
+      "sha256": "7a946f5b2c34d582aec855ba5f278824443577d3622754d425abf2c9e942608f",
       "executable": false
     },
     {
       "path": "lib/invocation-policy.mts",
       "sha256": "5c7a34026a4006f7014d700cb0cadc281ccf64454fceded2f9eec1eaa60c1c28",
+      "executable": false
+    },
+    {
+      "path": "lib/knowledge-tck.mts",
+      "sha256": "4b1ae3963ca8a78e1988c67781d455ec0d8a4bc95580ac10c2074c76d23d8026",
       "executable": false
     },
     {
@@ -215,7 +220,7 @@
     },
     {
       "path": "lib/paths.mts",
-      "sha256": "00ee46796af63a5f9f16e0d76720ebddf528cd6fba27c753ac5498a10ca683c4",
+      "sha256": "dfe953990bfff928a860d3fbced5a385691cc6625ba87ccee510360b357d105c",
       "executable": false
     },
     {
@@ -300,12 +305,12 @@
     },
     {
       "path": "package.json",
-      "sha256": "b5611b404e580bbf091c2b0030259e6eed7e546dc3ff6920300e13d60a26afa6",
+      "sha256": "ea6a4dd2480d522ca439de8eb7f3724b92edff5ab9c39db16198a2432b4b5fc2",
       "executable": false
     },
     {
       "path": "plugin.json",
-      "sha256": "6c576b21b5d89486d7ed7c338f56c205e0bc627b9de0d4e07ea53e6f00d30fd3",
+      "sha256": "38bb88940f947792692503509e277b2fba5194c395b26a7a19a994742bb33370",
       "executable": false
     },
     {

@@ -1252,7 +1252,8 @@ export class GoTarget implements LanguageTarget {
       lines.push('}');
       return lines.join('\n');
     }
-    if (model.kind === 'tagged-union') {
+    // A fieldless request still needs the object check, but has no use for a local map.
+    if (model.kind === 'tagged-union' || (model.fields.length === 0 && typeof model.additionalProperties !== 'object')) {
       lines.push(`func ${fn}(value interface{}, path string) []string {`);
       lines.push('\tif _, ok := value.(map[string]interface{}); !ok {');
       lines.push('\t\treturn []string{fmt.Sprintf("%s: expected object", path)}');
