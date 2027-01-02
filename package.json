@@ -35,7 +35,7 @@
     "ast-v8-to-istanbul": "0.3.12",
     "esbuild": "^0.28.2",
     "istanbul-lib-coverage": "3.2.2",
-    "rollup": "4.71.1",
+    "rollup": "5.2.1",
     "typescript": "^7.0.2"
   }
 }
